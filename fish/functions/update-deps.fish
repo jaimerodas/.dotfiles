@@ -108,6 +108,11 @@ function update-deps --description 'Update gems, run tests, commit, push, and ka
     if test -f config/deploy.yml
         read -l -P "kamal deploy now? [y/N] " answer
         if test "$answer" = y
+            if not __ud_ensure_docker
+                __ud_err "Deploy skipped — the commit is already pushed. Start Docker and run kamal deploy manually."
+                __ud_stash_hint $stashed
+                return 1
+            end
             if not kamal deploy
                 __ud_err "Deploy failed. The commit is already pushed; use kamal rollback if needed."
                 __ud_stash_hint $stashed
@@ -144,6 +149,30 @@ function __ud_stash_hint --argument-names stashed
         echo 'Your local changes are still stashed — restore them with: git stash pop'
         set_color normal
     end
+end
+
+function __ud_ensure_docker
+    if docker info >/dev/null 2>&1
+        return 0
+    end
+    __ud_step "Docker API not available — starting OrbStack"
+    if type -q orb
+        orb start
+    else
+        open -a OrbStack
+    end
+    or begin
+        __ud_err "Could not start OrbStack."
+        return 1
+    end
+    for i in (seq 60)
+        if docker info >/dev/null 2>&1
+            return 0
+        end
+        sleep 1
+    end
+    __ud_err "Docker API still not responding after 60s."
+    return 1
 end
 
 function __ud_unstash --argument-names stashed
