@@ -118,6 +118,7 @@ function update-deps --description 'Update gems, run tests, commit, push, and ka
                 __ud_stash_hint $stashed
                 return 1
             end
+            __ud_stop_docker
         else
             echo "Skipping deploy — the commit is already pushed and CI will run."
         end
@@ -152,6 +153,7 @@ function __ud_stash_hint --argument-names stashed
 end
 
 function __ud_ensure_docker
+    set -e __ud_started_docker
     if docker info >/dev/null 2>&1
         return 0
     end
@@ -167,12 +169,27 @@ function __ud_ensure_docker
     end
     for i in (seq 60)
         if docker info >/dev/null 2>&1
+            set -g __ud_started_docker 1
             return 0
         end
         sleep 1
     end
     __ud_err "Docker API still not responding after 60s."
     return 1
+end
+
+# Stop OrbStack again, but only if __ud_ensure_docker was the one who started it
+function __ud_stop_docker
+    if not set -q __ud_started_docker
+        return 0
+    end
+    set -e __ud_started_docker
+    __ud_step "Stopping OrbStack (it was not running before)"
+    if type -q orb
+        orb stop
+    else
+        osascript -e 'quit app "OrbStack"' >/dev/null
+    end
 end
 
 function __ud_unstash --argument-names stashed
