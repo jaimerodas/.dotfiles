@@ -39,7 +39,7 @@ zsh/                  # zshenv, zprofile, zshrc: mise shims for non-fish shells
 
 - `fish/conf.d/brew.fish` must sort before Homebrew's `mise-activate.fish`. If Homebrew enters PATH after mise activates, Homebrew's node and python win over mise's.
 - `git/config` is linked to `~/.config/git/config`. Write personal git settings with `git config --file ~/.gitconfig`, because `--global` writes into the tracked file when `~/.gitconfig` does not exist.
-- `ssh/config` keeps the OrbStack `Include` before any `Host` or `Match` block.
+- `ssh/config` keeps the OrbStack `Include` before any `Host` or `Match` block. It sets the 1Password agent in `Host *`, not `Match exec`: kamal reads this file with Net::SSH, which ignores `Match`, and deploys then fail to authenticate.
 - The terminal that runs `setup` needs Full Disk Access. Without it macOS hides 1Password's data folder, so `op` sees no account and gives no error, and Safari's preferences cannot be written.
 - `setup.d/wallpapers.sh` edits the undocumented file where macOS stores wallpaper choices. It was verified on macOS 27.2 only.
 - `claude/settings.json` is the live Claude Code settings file. Claude Code writes to it, so review its diff before committing.
