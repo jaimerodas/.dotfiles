@@ -1,10 +1,19 @@
-function update-deps --description 'Update gems, run tests, commit, push, and kamal deploy'
+function update-deps --description 'Update deps (bundler or Go modules), run tests, commit, push, and kamal deploy'
     if not git rev-parse --is-inside-work-tree >/dev/null 2>&1
         __ud_err "Not inside a git repository."
         return 1
     end
-    if not test -f Gemfile
-        __ud_err "No Gemfile here — run this from the project root."
+
+    set -l kind
+    set -l lockfiles
+    if test -f Gemfile
+        set kind ruby
+        set lockfiles Gemfile Gemfile.lock
+    else if test -f go.mod
+        set kind go
+        set lockfiles go.mod go.sum
+    else
+        __ud_err "No Gemfile or go.mod here — run this from the project root."
         return 1
     end
 
@@ -36,13 +45,13 @@ function update-deps --description 'Update gems, run tests, commit, push, and ka
     end
 
     __ud_step "Updating dependencies"
-    if not bundle update --all
-        __ud_err "bundle update failed."
+    if not __ud_update_$kind
+        __ud_err "Dependency update failed."
         __ud_stash_hint $stashed
         return 1
     end
 
-    if git diff --quiet Gemfile.lock
+    if git diff --quiet $lockfiles
         set_color green
         echo "Already up to date — nothing to commit."
         set_color normal
@@ -51,52 +60,33 @@ function update-deps --description 'Update gems, run tests, commit, push, and ka
     end
 
     __ud_step "Running tests"
-    set -l tests_ok 1
-    if test -d spec
-        bundle exec rspec; or set tests_ok 0
-    else if test -f bin/rails
-        bin/rails test; or set tests_ok 0
-    else
-        bundle exec rake test; or set tests_ok 0
-    end
-    if test $tests_ok -eq 0
-        __ud_err "Tests failed. Gemfile.lock changes left in place for inspection."
-        echo "To bail out: git checkout Gemfile.lock"
+    if not __ud_test_$kind
+        __ud_err "Tests failed. Changes to $lockfiles left in place for inspection."
+        echo "To bail out: git checkout $lockfiles"
         __ud_stash_hint $stashed
         return 1
     end
 
-    __ud_step "Gem changes"
-    git diff Gemfile.lock | ruby -e '
-        old = {}; new = {}
-        STDIN.each do |l|
-            next unless l =~ /^([-+])    (\S+) \((\d[^)]*)\)$/
-            ($1 == "-" ? old : new)[$2] = $3
-        end
-        (old.keys | new.keys).sort.each do |g|
-            o, n = old[g], new[g]
-            if o && n then puts "  #{g}: #{o} -> #{n}"
-            elsif n   then puts "  #{g}: added #{n}"
-            else           puts "  #{g}: removed (was #{o})"
-            end
-        end
-    '
+    __ud_step "Changes"
+    __ud_summary_$kind
 
     read -l -P "Commit and push? [y/N] " answer
     if test "$answer" != y
-        echo "Aborted. Gemfile.lock changes left in place."
-        echo "To bail out: git checkout Gemfile.lock"
+        echo "Aborted. Changes to $lockfiles left in place."
+        echo "To bail out: git checkout $lockfiles"
         __ud_stash_hint $stashed
         return 1
     end
 
+    # Match the repo's language: if "Actualiza dependencias" shows up anywhere in
+    # the history, this is a Spanish-language repo, however long ago that was.
     set -l commit_msg "Update dependencies"
-    if git log --oneline -15 | grep -q "Actualiza dependencias"
+    if test -n "$(git log --all --regexp-ignore-case --grep='Actualiza dependencias' --max-count=1 --format=%h)"
         set commit_msg "Actualiza dependencias"
     end
 
     __ud_step "Committing and pushing"
-    git add Gemfile Gemfile.lock
+    git add $lockfiles
     and git commit -m $commit_msg
     and git push
     or begin
@@ -130,6 +120,88 @@ function update-deps --description 'Update gems, run tests, commit, push, and ka
     set_color green
     echo "Done."
     set_color normal
+end
+
+function __ud_update_ruby
+    bundle update --all
+end
+
+function __ud_update_go
+    # go get can't see behind build tags (no -tags flag), so `-u ./...` alone
+    # misses direct deps that only tagged files import (e.g. a chromedp test
+    # suite behind //go:build browser). Updating every direct module from
+    # go.mod explicitly covers those; -u also pulls their deps forward.
+    set -l direct (go list -m -f '{{if and (not .Indirect) (not .Main)}}{{.Path}}{{end}}' all | string match -r '.+')
+    go get -u ./...
+    and begin
+        test -z "$direct"; or go get -u $direct
+    end
+    # Tool directives (staticcheck, govulncheck, ...) are their own dep set.
+    and begin
+        not grep -q '^tool' go.mod; or go get -u tool
+    end
+    # A pinned toolchain goes to its latest patch release — this is what fixes
+    # the stdlib CVEs govulncheck reports.
+    and begin
+        not grep -q '^toolchain ' go.mod; or go get toolchain@patch
+    end
+    and go mod tidy
+end
+
+function __ud_test_ruby
+    if test -d spec
+        bundle exec rspec
+    else if test -f bin/rails
+        bin/rails test
+    else
+        bundle exec rake test
+    end
+end
+
+function __ud_test_go
+    if test -x script/test
+        ./script/test
+    else
+        go test ./...
+    end
+end
+
+function __ud_summary_ruby
+    git diff Gemfile.lock | ruby -e '
+        old = {}; new = {}
+        STDIN.each do |l|
+            next unless l =~ /^([-+])    (\S+) \((\d[^)]*)\)$/
+            ($1 == "-" ? old : new)[$2] = $3
+        end
+        (old.keys | new.keys).sort.each do |g|
+            o, n = old[g], new[g]
+            if o && n then puts "  #{g}: #{o} -> #{n}"
+            elsif n   then puts "  #{g}: added #{n}"
+            else           puts "  #{g}: removed (was #{o})"
+            end
+        end
+    '
+end
+
+function __ud_summary_go
+    # go.sum is noise; go.mod names every module that moved. Requires are
+    # tab-indented "path vX.Y.Z"; go/toolchain directives sit at column one.
+    git diff go.mod | ruby -e '
+        old = {}; new = {}
+        STDIN.each do |l|
+            if l =~ /^([-+])\t(\S+) (v\S+)/ or l =~ /^([-+])(go|toolchain) (\S+)/
+                ($1 == "-" ? old : new)[$2] = $3
+            end
+        end
+        (old.keys | new.keys).sort.each do |g|
+            o, n = old[g], new[g]
+            next if o == n
+            if o && n then puts "  #{g}: #{o} -> #{n}"
+            elsif n   then puts "  #{g}: added #{n}"
+            else           puts "  #{g}: removed (was #{o})"
+            end
+        end
+    '
 end
 
 function __ud_step

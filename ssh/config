@@ -1,0 +1,10 @@
+# OrbStack pide que su Include vaya antes de cualquier bloque Host.
+Include ~/.orbstack/ssh/config
+
+# Los hosts, fuera del repo. setup.d/ssh.sh dice cómo viajan entre máquinas.
+Include ~/.ssh/config.local
+
+# El agente de 1Password, solo donde la app está instalada. Las máquinas de
+# Claude usan su propia llave, la de ~/.ssh.
+Match exec "test -d /Applications/1Password.app"
+	IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"

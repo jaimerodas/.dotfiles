@@ -1,0 +1,10 @@
+# Put mise's shims first so NON-interactive zsh (tooling, scripts, editor/agent
+# hooks) resolves the per-directory tool version at runtime. ~/.zshenv is the
+# only init file every non-interactive zsh reads.
+#
+# Interactive shells additionally run `mise activate` from ~/.zshrc, whose
+# precmd/chpwd hook keeps PATH in sync as you cd around. Non-interactive shells
+# get no such hook, so without the shims here they inherit a stale install path
+# (e.g. the global "latest" Ruby) and never re-resolve to a project's pinned
+# version. This mirrors the fix already present in ~/.bashrc.
+export PATH="$HOME/.local/share/mise/shims:$PATH"

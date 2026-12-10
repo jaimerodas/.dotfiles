@@ -1,0 +1,13 @@
+# Lo que es igual en todas las máquinas. Lo personal (nombre, correo, llave
+# para firmar) vive en ~/.gitconfig, que crea ./setup y no se versiona.
+[init]
+	defaultBranch = main
+
+[pull]
+	rebase = true
+
+[push]
+	autoSetupRemote = true
+
+[core]
+	editor = nova --wait
