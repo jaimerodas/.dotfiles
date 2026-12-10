@@ -13,5 +13,7 @@ if "$xcodebuild" -checkFirstLaunchStatus && "$xcodebuild" -license check; then
 fi
 
 bold "Xcode pide aceptar su licencia. Hace falta tu contraseña."
-sudo "$xcodebuild" -runFirstLaunch \
-	|| warn "No pude preparar Xcode. Corre: sudo xcodebuild -runFirstLaunch"
+# `-license accept` es el comando que pide Xcode; `-runFirstLaunch` instala
+# además los componentes que pediría al abrirlo por primera vez.
+{ sudo "$xcodebuild" -license accept && sudo "$xcodebuild" -runFirstLaunch; } \
+	|| warn "No pude preparar Xcode. Corre: sudo xcodebuild -license accept"
