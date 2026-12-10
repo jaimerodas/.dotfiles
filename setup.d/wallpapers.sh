@@ -76,6 +76,8 @@ try:
     if point(store):
         index.write_bytes(plistlib.dumps(store, fmt=binary))
         print("changed")
+    else:
+        print("same")
 except Exception:
     print("failed")
 PYTHON
@@ -84,9 +86,10 @@ PYTHON
 			killall WallpaperAgent 2>/dev/null || true
 			bold "El escritorio ya rota los wallpapers de $WALLPAPERS"
 			;;
-		failed)
+		same) warn "El escritorio ya usa los wallpapers" ;;
+		# Vacío también es falla: python3 no corre sin la licencia de Xcode
+		*)
 			warn "No pude apuntar el escritorio a $WALLPAPERS. Escoge la carpeta a mano en Ajustes → Fondo de pantalla."
 			;;
-		*) warn "El escritorio ya usa los wallpapers" ;;
 	esac
 fi

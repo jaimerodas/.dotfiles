@@ -59,7 +59,9 @@ run_steps() {
 sep
 install_apps=false
 if ask "¿Instalar las apps del Brewfile?"; then install_apps=true; fi
-run_steps 1password fish git github
+# xcode va dos veces: aquí por si Xcode ya está, y después del Brewfile, que es
+# quien lo instala. Sin su licencia no corren brew, git ni el compilador.
+run_steps 1password fish git github xcode
 
 # --- Después, lo largo, que corre solo ---
 # Brewfile es para todas las máquinas; Brewfile.main, las apps de la de diario.
@@ -67,13 +69,13 @@ if $install_apps; then
 	sep
 	brew bundle install --file="$DOTFILES/Brewfile" \
 		|| warn "Algo del Brewfile no se instaló. Revisa arriba y corre setup otra vez."
+	run_steps xcode
 	if [[ "$PROFILE" == main ]]; then
 		brew bundle install --file="$DOTFILES/Brewfile.main" \
 			|| warn "Algo del Brewfile.main no se instaló. Revisa arriba y corre setup otra vez."
 	fi
 fi
-# xcode va aquí y no arriba porque Xcode llega con el Brewfile
-run_steps xcode links ssh mise claude wallpapers macos
+run_steps links ssh mise claude wallpapers macos
 
 sep
 bold "Listo. Lo que queda a mano está en el README."
