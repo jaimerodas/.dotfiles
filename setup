@@ -46,10 +46,25 @@ if [[ ! -x /opt/homebrew/bin/brew ]]; then
 fi
 eval "$(/opt/homebrew/bin/brew shellenv)"
 
-# --- Apps ---
-# Brewfile es para todas las máquinas; Brewfile.main, las apps de la de diario.
+run_steps() {
+	local step
+	for step in "$@"; do
+		sep
+		source "$DOTFILES/setup.d/$step.sh"
+	done
+}
+
+# --- Primero, todo lo que me necesita ---
+# 1Password abre la puerta a los secretos que piden los demás pasos.
 sep
-if ask "¿Instalar las apps del Brewfile?"; then
+install_apps=false
+if ask "¿Instalar las apps del Brewfile?"; then install_apps=true; fi
+run_steps 1password fish git github
+
+# --- Después, lo largo, que corre solo ---
+# Brewfile es para todas las máquinas; Brewfile.main, las apps de la de diario.
+if $install_apps; then
+	sep
 	brew bundle install --file="$DOTFILES/Brewfile" \
 		|| warn "Algo del Brewfile no se instaló. Revisa arriba y corre setup otra vez."
 	if [[ "$PROFILE" == main ]]; then
@@ -57,14 +72,7 @@ if ask "¿Instalar las apps del Brewfile?"; then
 			|| warn "Algo del Brewfile.main no se instaló. Revisa arriba y corre setup otra vez."
 	fi
 fi
-
-# --- Lo demás ---
-# identity va antes de ssh: en las máquinas de Claude, de ahí sale el token
-# con el que op baja los hosts.
-for step in links fish git identity ssh mise claude wallpapers macos; do
-	sep
-	source "$DOTFILES/setup.d/$step.sh"
-done
+run_steps links ssh mise claude wallpapers macos
 
 sep
 bold "Listo. Lo que queda a mano está en el README."

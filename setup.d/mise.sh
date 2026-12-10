@@ -6,8 +6,6 @@ if [[ -z "$(mise ls --global --missing 2>/dev/null)" ]]; then
 	return 0
 fi
 
-if ! ask "¿Instalar los lenguajes con mise?"; then return 0; fi
-
+bold "Instalando los lenguajes con mise..."
 # Desde $HOME, para que solo cuente la configuración global
 (cd "$HOME" && mise install)
-bold "Lenguajes instalados"

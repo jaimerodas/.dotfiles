@@ -19,11 +19,14 @@ read -rp "Correo: " git_email
 git config --file "$LOCAL_GITCONFIG" user.name "$git_name"
 git config --file "$LOCAL_GITCONFIG" user.email "$git_email"
 
-# En la compu de diario los commits los firma 1Password. En las de Claude,
-# la llave de la máquina: eso lo hace identity.sh.
+# En la compu de diario los commits los firma 1Password, y la llave pública
+# sale de ahí: es el item de la llave SSH. En las de Claude firma la llave de
+# la máquina: eso lo hace github.sh.
 if [[ "$PROFILE" == main ]]; then
-	echo "La llave pública para firmar está en 1Password, en el item de la llave SSH."
-	read -rp "Llave pública (enter para no firmar): " signing_key
+	signing_key="$(op read "op://Private/mxpg6jq54t5q7w7bpbhudxvnxy/public key" 2>/dev/null || true)"
+	if [[ -z "$signing_key" ]]; then
+		read -rp "No pude leer la llave para firmar de 1Password. Pégala (enter para no firmar): " signing_key
+	fi
 	if [[ -n "$signing_key" ]]; then
 		git config --file "$LOCAL_GITCONFIG" user.signingkey "$signing_key"
 		git config --file "$LOCAL_GITCONFIG" gpg.format ssh

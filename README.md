@@ -7,7 +7,7 @@ Configuran una Mac desde cero. Hay dos perfiles:
 
 ## En una compu nueva
 
-Primero entra a la App Store con tu cuenta, para que se puedan instalar Xcode y las demás apps de ahí. Luego corre esto, con `main` o `claude` al final:
+Corre esto, con `main` o `claude` al final:
 
 ```bash
 sh -c "$(curl -fsSL https://raw.githubusercontent.com/jaimerodas/.dotfiles/main/download)" download main
@@ -15,19 +15,20 @@ sh -c "$(curl -fsSL https://raw.githubusercontent.com/jaimerodas/.dotfiles/main/
 
 Baja el repo a `~/Developer/dotfiles` y corre `./setup main`. Se puede correr otra vez cuando sea: lo que ya está, lo salta.
 
+Setup pide primero todo lo que necesita de ti, y después corre solo:
+
+1. Instala Homebrew, que pide tu contraseña.
+2. Instala 1Password y espera a que inicies sesión y prendas, en Ajustes → Developer, el agente SSH y la integración con el CLI. De ahí salen los secretos de los pasos que siguen. Aprovecha esa pausa para entrar a la App Store.
+3. Pregunta tu nombre y correo para git, y abre el navegador para entrar a GitHub.
+4. Instala las apps y los lenguajes, enlaza la configuración, baja los hosts de SSH y los wallpapers, y aplica las preferencias de macOS. Esta parte es la larga. Algún instalador puede pedir tu contraseña a la mitad.
+
+En una máquina de Claude no hay app de 1Password. En el paso 2, setup pide el token de una cuenta de servicio: créala antes en 1Password, con permiso de solo leer la bóveda `Developer`, una por máquina. En el paso 3, setup crea la llave SSH de la máquina y la registra en GitHub.
+
 ## Lo que queda a mano
 
-En la de diario:
-
-- En 1Password, en Ajustes → Developer, prende el agente SSH y la integración con el CLI. Luego corre `./setup main` otra vez: baja los hosts de SSH y conecta Claude con Home Assistant.
 - Abre Postgres.app una vez para que arranque el servidor.
-- Instala Downright y las fuentes Latino Gothic y Gotham. No tienen cask.
-
-En una de Claude:
-
-- Antes de correr setup, crea en 1Password una cuenta de servicio que solo pueda leer la bóveda `Developer`. Setup te pide su token.
-- Setup crea la llave SSH de la máquina y la registra en GitHub. Para que entre a los droplets, corre desde la de diario el comando que setup imprime.
-- Abre Postgres.app una vez para que arranque el servidor.
+- En la de diario, instala Downright y las fuentes Latino Gothic y Gotham. No tienen cask.
+- En una de Claude, para que entre a los droplets, corre desde la de diario el comando que setup imprime.
 
 Los secretos que kamal lee con `op read` tienen que vivir en la bóveda `Developer`: una cuenta de servicio no puede leer la bóveda `Personal`.
 

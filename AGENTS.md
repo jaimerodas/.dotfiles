@@ -13,7 +13,7 @@ bin/                  # Personal scripts, symlinked into ~/.local/bin
 Brewfile              # Homebrew packages for every machine
 Brewfile.main         # Extra packages for the daily machine
 download              # Bootstrap: Xcode CLI tools, clone to ~/Developer/dotfiles, run setup
-setup                 # Orchestrator: Homebrew, the Brewfiles, then setup.d/*.sh in a fixed order
+setup                 # Orchestrator: Homebrew, the steps that need the user, the Brewfiles, the unattended steps
 setup.d/              # Idempotent setup scripts
 claude/               # Claude Code: CLAUDE.md, settings.json, status line
 fish/                 # config.fish, conf.d/, functions/
@@ -29,6 +29,7 @@ zsh/                  # zshenv, zprofile, zshrc: mise shims for non-fish shells
 
 - **Symlinks**: every config is symlinked file by file from `setup.d/links.sh`, the only place that creates links. A machine can keep its own untracked files next to them.
 - **Location**: scripts find the repo from their own path. Never hardcode it.
+- **Order**: `setup` runs everything that needs the user first (1Password, default shell, git identity, GitHub login), then the long unattended part. A new step that prompts goes in the first group.
 - **Idempotency**: every script in setup.d/ checks state before it acts. Running `setup` again is safe.
 - **Runtimes**: Ruby, Node, Go, Python, Bun and uv come from mise (`mise/config.toml`), never from the Brewfile.
 - **Personal data stays out**: name, email and signing key live in `~/.gitconfig`; SSH hosts in `~/.ssh/config.local`; the 1Password service account token in `~/.config/fish/conf.d/op-token.fish`. None is tracked.
@@ -48,12 +49,13 @@ Each script is sourced by `setup` and uses its helpers: `bold()`, `warn()`, `ask
 
 | Script | Purpose | Idempotency check |
 |---|---|---|
+| 1password.sh | Runs first. Main: installs 1Password and waits until its CLI sees an account. Claude: stores the service account token | `op account list`; the token file |
+| fish.sh | Installs fish if missing and makes it the default shell | Reads the user's shell with `dscl` |
+| git.sh | Prompts for name and email; on main, reads the signing key from 1Password | Checks global user.name and user.email |
+| github.sh | Logs `gh` in. Claude profile: creates the machine's SSH key and registers it for access and signing | `gh auth status`, the key file and `user.signingkey` |
 | links.sh | Symlinks every config | `link` skips a link that is already right; anything else in the way is kept as `.bak` |
-| fish.sh | Makes fish the default shell | Reads the user's shell with `dscl` |
-| git.sh | Prompts for name, email and (main) signing key | Checks global user.name and user.email |
-| identity.sh | Claude profile only: SSH key, GitHub auth and signing key, service account token | Checks the key file, `user.signingkey` and the token file |
 | ssh.sh | Downloads the SSH hosts from 1Password | Checks `~/.ssh/config.local` |
-| mise.sh | Installs the runtimes | `mise ls --global --missing` |
+| mise.sh | Installs the runtimes, without asking | `mise ls --global --missing` |
 | claude.sh | Installs Claude Code, the Rex skill and MCP servers | Checks the binary and `~/.claude.json` |
 | wallpapers.sh | Connects the B2 bucket in rclone, loads the weekly `sync-wallpapers` agent, points the desktop at `~/Pictures/Wallpapers` | Checks the rclone remote, the loaded agent and the folder each desktop uses |
 | macos.sh | Applies a table of `defaults` values | Compares each current value |
