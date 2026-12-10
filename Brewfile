@@ -13,7 +13,7 @@ brew "mas"
 brew "mise"
 brew "mole"
 brew "rclone" # para sync-wallpapers
-brew "tldr"
+brew "tlrc"
 
 cask "1password-cli"
 cask "claude"

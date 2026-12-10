@@ -8,4 +8,5 @@ fi
 
 bold "Instalando los lenguajes con mise..."
 # Desde $HOME, para que solo cuente la configuración global
-(cd "$HOME" && mise install)
+(cd "$HOME" && mise install) \
+	|| warn "mise no instaló todo. Revisa arriba y corre setup otra vez."

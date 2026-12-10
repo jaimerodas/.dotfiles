@@ -72,7 +72,8 @@ if $install_apps; then
 			|| warn "Algo del Brewfile.main no se instaló. Revisa arriba y corre setup otra vez."
 	fi
 fi
-run_steps links ssh mise claude wallpapers macos
+# xcode va aquí y no arriba porque Xcode llega con el Brewfile
+run_steps xcode links ssh mise claude wallpapers macos
 
 sep
 bold "Listo. Lo que queda a mano está en el README."
