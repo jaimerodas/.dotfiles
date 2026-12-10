@@ -5,6 +5,7 @@ Jaime Rodas's macOS dotfiles. The repo uses Spanish for commits, comments, and R
 ## Structure
 
 ```
+bin/                  # Personal scripts, symlinked by hand into ~/.local/bin (update-all-dependencies)
 Brewfile              # Homebrew packages (CLI tools + casks)
 download              # Bootstrap script: installs Xcode CLI tools, Homebrew, clones repo
 setup                 # Main orchestrator: runs Brewfile then setup.d/*.sh in order

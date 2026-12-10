@@ -1,0 +1,436 @@
+#!/bin/bash
+# Pone al día las dependencias de mis apps con Claude, y las publica.
+#
+#   update-all-dependencies                  todas las apps
+#   update-all-dependencies gastitos moneys  solo esas
+#
+# Va en cuatro pasos, cada uno sobre todas las apps:
+#   1. Preparar: git pull, y Claude actualiza las dependencias, Ruby o Go y
+#      los avisos de Dependabot, corre las pruebas y hace commit (sin push).
+#   2. Preguntar: si Claude dejó una pregunta, la muestra, y tu respuesta se
+#      la manda a la misma sesión de Claude para que siga.
+#   3. Publicar: muestra el plan, y si dices que sí, git push, cierra los PRs
+#      de Dependabot que el commit ya incluye, y kamal deploy.
+#   4. Resumir: imprime qué pasó en cada app y lo guarda con los logs.
+#
+# Una corrida que quedó a medias se termina con la siguiente: una pregunta sin
+# contestar vuelve al paso 2, un commit sin push vuelve al plan, y un deploy
+# que falló se repite.
+#
+# Necesita claude, gh con sesión, jq, kamal, OrbStack y 1Password abierto
+# (git pull, git push, la firma de los commits y kamal pasan por él).
+
+set -uo pipefail
+
+APPS_DIR="$HOME/Developer"
+DEFAULT_APPS=(moneys dineritos gastitos tinystart tinylinks)
+BUDGET_USD=5 # lo más que Claude puede gastar cada vez que corre en una app
+LOG_ROOT="$HOME/Library/Logs/update-all-dependencies"
+LOG_DIR="$LOG_ROOT/$(date +%Y-%m-%d-%H%M%S)"
+
+PROMPT=$(cat <<'EOF'
+Estás en el repo de una de mis apps, en main y recién actualizado con git pull.
+Ponla al día: dependencias, versión del lenguaje y avisos de seguridad.
+Nadie lee esta sesión mientras corre, así que no preguntes: decide o déjame la
+pregunta en tu respuesta.
+
+Primero lee CLAUDE.md, el README y los últimos commits. Ahí dice cómo se corren
+las pruebas, dónde vive la versión del lenguaje, y el idioma y el estilo de los
+commits.
+
+1. Dependencias: actualiza todas dentro de las restricciones que ya existen
+   (Gemfile, go.mod, importmap). Corre las auditorías que el repo ya usa
+   (bundler-audit, brakeman, govulncheck, bin/importmap audit).
+   En Go, `go get -u ./...` no ve los archivos con build tags: actualiza
+   también cada módulo directo de go.mod, las herramientas (`go get -u tool`)
+   y el toolchain fijado (`go get toolchain@patch`), y luego `go mod tidy`.
+2. Lenguaje: si salió un parche de Ruby o de Go, súbelo en cada lugar donde
+   vive la versión. Antes confirma que existe la imagen de Docker de esa
+   versión.
+3. Avisos: cierra cada aviso de Dependabot de la lista de abajo, aunque tengas
+   que aflojar una restricción.
+4. Pruebas: corre la suite completa del repo. Si una actualización la rompe,
+   arréglala si el cambio es pequeño y claro. Si no, deja esa dependencia en
+   la versión que tenía.
+5. Haz commit de lo que pasa las pruebas. No hagas push ni deploy, y no uses
+   gh: el script se encarga de eso.
+
+No lo hagas tú y déjame la decisión (status needs_you) cuando:
+- salió una versión menor o mayor del lenguaje (Ruby 4.1, Go 1.28);
+- una dependencia sube de versión mayor y pide cambios de código que no son
+  pequeños, o hay que aflojar una restricción sin que un aviso lo pida;
+- Rails sube de versión menor o mayor;
+- un aviso no tiene parche, o las pruebas no pasan con el parche.
+En ese caso, primero haz commit de lo que sí es seguro.
+
+Contesta con:
+- status: ready (hiciste commit), nothing (todo estaba al día y no hay commit),
+  needs_you, o failed (algo se rompió y no hay commit).
+- summary: una o dos frases. Las versiones del lenguaje, cuántas dependencias
+  subieron y cuáles importan, y qué avisos cerraste.
+- covered_prs: los números de los PRs de Dependabot de la lista cuya versión,
+  o una más nueva, quedó en tus commits.
+- question: con needs_you, la decisión. Con failed, qué se rompió. Si no,
+  vacío. Escríbela así: una línea de contexto, luego una opción por línea con
+  su letra (A, B, C), y al final tu recomendación.
+Escribe summary y question en español, aunque el repo use otro idioma.
+EOF
+)
+
+# Lo que el script le manda a Claude después de tu respuesta.
+CONTINUE_PROMPT='Sigue con la actualización según mi respuesta, con las mismas
+reglas. Contesta con el mismo formato: el summary describe toda la
+actualización, no solo este paso, y covered_prs incluye todos los PRs que
+cubren tus commits.'
+
+SCHEMA='{
+  "type": "object",
+  "properties": {
+    "status": { "type": "string", "enum": ["ready", "nothing", "needs_you", "failed"] },
+    "summary": { "type": "string" },
+    "covered_prs": { "type": "array", "items": { "type": "integer" } },
+    "question": { "type": "string" }
+  },
+  "required": ["status", "summary", "covered_prs", "question"]
+}'
+
+# De lo que Claude va haciendo, una línea por herramienta que usa.
+FEED='select(.type == "assistant") | .message.content[]?
+  | select(.type == "tool_use" and .name != "StructuredOutput")
+  | .input.description // .input.command
+    // "\(.name) \(.input.file_path // .input.pattern // "" | sub(".*/"; ""))"
+  | "  · " + (split("\n")[0])'
+
+STARTED_ORBSTACK=no
+
+# --- El estado de cada app ---------------------------------------------------
+# En $LOG_DIR, cada app tiene:
+#   <app>.state         su estado; label() dice qué significa cada uno
+#   <app>.detail        lo que explica el estado: la pregunta, o qué falló
+#   <app>.claude.json   la última respuesta de Claude
+#   <app>.stream.jsonl  todo lo que hizo Claude
+#   <app>.prs.json      los PRs de Dependabot que estaban abiertos
+
+set_state() { echo "$2" > "$LOG_DIR/$1.state"; echo "${3:-}" > "$LOG_DIR/$1.detail"; }
+state()     { cat "$LOG_DIR/$1.state"; }
+detail()    { cat "$LOG_DIR/$1.detail"; }
+claude_said() { jq -r ".structured_output.$2 // empty" "$LOG_DIR/$1.claude.json" 2>/dev/null; }
+session_of()  { jq -r '.session_id // empty' "$LOG_DIR/$1.claude.json" 2>/dev/null; }
+unpushed()    { git -C "$APPS_DIR/$1" log --format='%h %s' origin/main..HEAD; }
+
+# La carpeta de la corrida más reciente, antes de esta, que incluyó la app.
+previous_run() {
+	local dir
+	for dir in $(ls -dr "$LOG_ROOT"/*/); do
+		dir=${dir%/}
+		if [ "$dir" != "$LOG_DIR" ] && [ -f "$dir/$1.state" ]; then
+			echo "$dir"
+			return
+		fi
+	done
+}
+
+previous_state() {
+	local dir
+	dir=$(previous_run "$1")
+	[ -n "$dir" ] && cat "$dir/$1.state"
+}
+
+# --- Lo que se ve en la terminal ----------------------------------------------
+
+step() { tput bold; echo "==> $*"; tput sgr0; }
+ask()  { local answer; read -rp "$1 [s/N] " answer; [ "$answer" = s ]; }
+
+# Una línea con el estado de la app y, si se da, cuánto tardó.
+show() {
+	local first_line
+	first_line=$(head -1 "$LOG_DIR/$1.detail")
+	echo "  $(label "$(state "$1")")${first_line:+: $first_line}${2:+ ($2)}"
+}
+
+elapsed() { [ "$SECONDS" -gt 0 ] && printf '%d:%02d' $((SECONDS / 60)) $((SECONDS % 60)); }
+
+# La campana y una notificación de macOS, para cuando no estás viendo.
+notify() {
+	printf '\a'
+	osascript -e "display notification \"$1\" with title \"update-all-dependencies\"" >/dev/null 2>&1
+}
+
+label() {
+	case $1 in
+		ready) echo "✓ lista para publicar" ;;
+		published) echo "✓ publicada" ;;
+		nothing) echo "✓ ya estaba al día" ;;
+		needs_you) echo "▲ tiene una pregunta" ;;
+		held) echo "▲ pregunta sin contestar" ;;
+		unpublished) echo "▲ sin publicar" ;;
+		skipped) echo "▲ saltada" ;;
+		unpushed) echo "■ falló el push" ;;
+		undeployed) echo "■ falló el deploy" ;;
+		*) echo "■ falló" ;;
+	esac
+}
+
+# --- Claude --------------------------------------------------------------------
+
+# Corre Claude en la app sin que nadie lo vea, e imprime lo que va haciendo.
+# Con una sesión, la continúa. Deja su respuesta en <app>.claude.json, y su
+# status y su pregunta como el estado de la app.
+run_claude() {
+	local app=$1 prompt=$2 session=${3:-} status
+	cd "$APPS_DIR/$app" || return
+
+	claude -p "$prompt" ${session:+--resume "$session"} \
+		--output-format stream-json --verbose \
+		--json-schema "$SCHEMA" \
+		--permission-mode auto \
+		--max-budget-usd "$BUDGET_USD" \
+		--disallowedTools "Bash(git push *)" "Bash(kamal *)" "Bash(gh *)" \
+		< /dev/null | tee -a "$LOG_DIR/$app.stream.jsonl" | jq --unbuffered -r "$FEED"
+	jq -c 'select(.type == "result")' "$LOG_DIR/$app.stream.jsonl" | tail -n 1 > "$LOG_DIR/$app.claude.json"
+
+	status=$(claude_said "$app" status)
+	if [ -z "$status" ]; then
+		set_state "$app" failed "Claude no terminó ($(jq -r '.subtype // "sin respuesta"' "$LOG_DIR/$app.claude.json" 2>/dev/null))."
+	else
+		set_state "$app" "$status" "$(claude_said "$app" question)"
+	fi
+}
+
+# --- 1. Preparar ---------------------------------------------------------------
+
+prepare() {
+	local app=$1 previous question
+	if ! cd "$APPS_DIR/$app" 2>/dev/null; then
+		set_state "$app" failed "No existe $APPS_DIR/$app."
+		return
+	fi
+
+	# Una corrida anterior dejó una pregunta abierta: va directo al paso 2,
+	# con la misma sesión de Claude.
+	previous=$(previous_run "$app")
+	if [ -n "$previous" ] && left_open "$previous" "$app"; then
+		echo "  Viene de la corrida anterior."
+		cp "$previous/$app.claude.json" "$previous/$app.prs.json" "$LOG_DIR/"
+		question=$(claude_said "$app" question)
+		set_state "$app" needs_you "${question:-$(cat "$previous/$app.detail")}"
+		return
+	fi
+
+	if [ -n "$(git status --porcelain)" ]; then
+		set_state "$app" skipped "Tiene cambios sin commit."
+		return
+	fi
+	if [ "$(git branch --show-current)" != main ]; then
+		set_state "$app" skipped "No está en main."
+		return
+	fi
+	if ! git pull --ff-only --quiet; then
+		set_state "$app" failed "git pull falló."
+		return
+	fi
+
+	gh pr list --author app/dependabot --state open --json number,title > "$LOG_DIR/$app.prs.json" \
+		|| echo '[]' > "$LOG_DIR/$app.prs.json"
+	run_claude "$app" "$PROMPT
+
+$(dependabot_context "$app")"
+}
+
+# Si la corrida en $1 dejó a la app $2 con una pregunta o una falla de Claude,
+# y con una sesión que se puede continuar.
+left_open() {
+	case $(cat "$1/$2.state") in
+		needs_you | held | failed) [ -n "$(jq -r '.session_id // empty' "$1/$2.claude.json" 2>/dev/null)" ] ;;
+		*) return 1 ;;
+	esac
+}
+
+# Lo que Dependabot tiene abierto en GitHub, como texto para Claude.
+dependabot_context() {
+	echo "## Avisos de seguridad de Dependabot abiertos"
+	gh api "repos/{owner}/{repo}/dependabot/alerts?state=open&per_page=100" \
+		--jq '.[] | "- \(.security_advisory.ghsa_id) (\(.security_advisory.severity)): \(.dependency.package.name), parche en \(.security_vulnerability.first_patched_version.identifier // "ninguna versión")"' \
+		2>/dev/null || echo "(no se pudieron leer)"
+	echo
+	echo "## PRs de Dependabot abiertos"
+	jq -r '.[] | "- #\(.number) \(.title)"' "$LOG_DIR/$1.prs.json"
+}
+
+# --- 2. Preguntar --------------------------------------------------------------
+
+# Muestra cada pregunta y le manda tu respuesta a la sesión de Claude, que
+# sigue con la app. Si vuelve a preguntar, pregunta otra vez. Una respuesta
+# vacía deja la pregunta para la siguiente corrida.
+answer_questions() {
+	local app answer waiting=""
+	for app in "$@"; do
+		[ "$(state "$app")" = needs_you ] && waiting="$waiting $app"
+	done
+	[ -z "$waiting" ] && return
+	notify "Claude tiene preguntas:$waiting"
+
+	for app in $waiting; do
+		while [ "$(state "$app")" = needs_you ]; do
+			echo
+			step "$app tiene una pregunta"
+			fold -s -w "$(tput cols)" "$LOG_DIR/$app.detail"
+			read -erp "Tu respuesta (vacío = en la siguiente corrida): " answer
+			SECONDS=0
+			if [ -z "$answer" ]; then
+				set_state "$app" held "Dejaste la pregunta para la siguiente corrida."
+			else
+				run_claude "$app" "Mi respuesta: $answer
+
+$CONTINUE_PROMPT" "$(session_of "$app")"
+			fi
+			show "$app" "$(elapsed)"
+		done
+	done
+}
+
+# --- 3. Publicar ---------------------------------------------------------------
+
+# Muestra qué se va a publicar, y si dices que sí, lo publica. Entran las
+# apps listas con commits sin push, y las que se quedaron sin deploy en la
+# corrida anterior.
+publish_all() {
+	local app pr to_publish=""
+	for app in "$@"; do
+		case $(state "$app") in ready | nothing) ;; *) continue ;; esac
+		if [ -n "$(unpushed "$app")" ] || [ "$(previous_state "$app")" = undeployed ]; then
+			to_publish="$to_publish $app"
+		fi
+	done
+	[ -z "$to_publish" ] && return
+
+	echo
+	step "Plan"
+	for app in $to_publish; do
+		echo "  $app"
+		unpushed "$app" | sed 's/^/    /'
+		[ -z "$(unpushed "$app")" ] && echo "    solo falta kamal deploy"
+		for pr in $(covered_prs "$app"); do echo "    cierra el PR #$pr"; done
+	done
+	notify "El plan está listo para publicar"
+	if ! ask "¿Publico$to_publish?"; then
+		for app in $to_publish; do set_state "$app" unpublished "No quisiste publicarla."; done
+		return
+	fi
+
+	for app in $to_publish; do
+		step "$app: publicando"
+		publish "$app"
+		show "$app"
+	done
+}
+
+publish() {
+	local app=$1 closed
+	cd "$APPS_DIR/$app"
+	if ! git push --quiet; then
+		set_state "$app" unpushed "git push falló. El commit sigue local."
+		return
+	fi
+	closed=$(close_prs "$app")
+	if ! start_docker; then
+		set_state "$app" undeployed "Docker no arrancó. Falta kamal deploy."
+		return
+	fi
+	if ! kamal deploy; then
+		set_state "$app" undeployed "kamal deploy falló. El push ya está hecho."
+		return
+	fi
+	set_state "$app" published "${closed:+PRs cerrados:$closed.}"
+}
+
+# Los PRs de Dependabot que Claude dice que su commit ya incluye. Solo los de
+# la lista que leímos de GitHub, para nunca cerrar uno que no sea de Dependabot.
+covered_prs() {
+	jq -r --slurpfile open "$LOG_DIR/$1.prs.json" \
+		'.structured_output.covered_prs[]? | select(IN($open[0][].number))' \
+		"$LOG_DIR/$1.claude.json" 2>/dev/null
+}
+
+# Cierra esos PRs e imprime sus números.
+# ponytail: solo cierra los que Claude reporta; los demás los cierra
+# Dependabot solo cuando ve la versión nueva.
+close_prs() {
+	local sha pr
+	sha=$(git -C "$APPS_DIR/$1" rev-parse --short HEAD)
+	for pr in $(covered_prs "$1"); do
+		gh pr close "$pr" --comment "Incluido en $sha." >/dev/null && printf ' #%s' "$pr"
+	done
+}
+
+# kamal deploy necesita Docker. Si OrbStack estaba apagado, lo prende, y al
+# final se vuelve a apagar.
+start_docker() {
+	docker info >/dev/null 2>&1 && return 0
+	step "Prendiendo OrbStack"
+	orb start || return 1
+	STARTED_ORBSTACK=yes
+	for _ in $(seq 60); do
+		docker info >/dev/null 2>&1 && return 0
+		sleep 1
+	done
+	return 1
+}
+
+# --- 4. Resumir ----------------------------------------------------------------
+
+summary() {
+	local app line cost
+	echo "# Dependencias, $(date '+%Y-%m-%d %H:%M')"
+	for app in "$@"; do
+		echo
+		echo "## $app: $(label "$(state "$app")")"
+		for line in "$(claude_said "$app" summary)" "$(detail "$app")" "$(dependabot_left "$app")" "$(next_step "$app")"; do
+			[ -n "$line" ] && echo "$line"
+		done
+	done
+	cost=$(jq -n '[inputs | select(.type == "result") | .total_cost_usd // 0] | add // 0' "$LOG_DIR"/*.stream.jsonl 2>/dev/null)
+	echo
+	printf 'Claude costó %.2f USD. Logs en %s\n' "${cost:-0}" "$LOG_DIR"
+}
+
+# Lo que Dependabot sigue teniendo abierto en GitHub. GitHub tarda un poco en
+# cerrar un aviso después del push, así que un aviso puede salir aquí todavía.
+dependabot_left() {
+	local prs alerts
+	cd "$APPS_DIR/$1" 2>/dev/null || return
+	prs=$(gh pr list --author app/dependabot --state open --json number --jq 'map("#\(.number)") | join(" ")')
+	alerts=$(gh api "repos/{owner}/{repo}/dependabot/alerts?state=open&per_page=100" --jq 'length' 2>/dev/null)
+	[ -n "$prs" ] && echo "PRs de Dependabot abiertos: $prs"
+	[ "${alerts:-0}" != 0 ] && echo "Avisos de Dependabot abiertos: $alerts"
+}
+
+# Cómo terminar lo que quedó pendiente.
+next_step() {
+	case $(state "$1") in
+		published | nothing | skipped) ;;
+		held) echo "Para seguir: update-all-dependencies $1, o habla con Claude: cd $APPS_DIR/$1 && claude --resume $(session_of "$1")" ;;
+		*) echo "Para seguir: update-all-dependencies $1" ;;
+	esac
+}
+
+# --- main ----------------------------------------------------------------------
+
+[ $# -eq 0 ] && set -- "${DEFAULT_APPS[@]}"
+mkdir -p "$LOG_DIR"
+
+i=0
+for app in "$@"; do
+	i=$((i + 1))
+	echo
+	step "[$i/$#] $app"
+	SECONDS=0
+	prepare "$app"
+	show "$app" "$(elapsed)"
+done
+answer_questions "$@"
+publish_all "$@"
+[ "$STARTED_ORBSTACK" = yes ] && orb stop
+
+echo
+summary "$@" | tee "$LOG_DIR/resumen.md"
