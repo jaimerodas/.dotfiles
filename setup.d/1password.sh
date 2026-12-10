@@ -35,6 +35,13 @@ until [[ -n "$(op account list)" ]]; do
 	echo "  1. Inicia sesión."
 	echo "  2. En Settings → Developer, marca \"Integrate with 1Password CLI\" y prende el agente SSH."
 	echo "  3. Si ya estaba marcado, cierra 1Password por completo (⌘Q) y ábrelo otra vez."
+	# El CLI llega a la app por la carpeta de datos de 1Password, y macOS
+	# cuida las carpetas de otras apps: una terminal nueva no puede entrar.
+	if ls "$HOME/Library/Group Containers/2BUA8C4S2C.com.1password" 2>&1 | grep -q "not permitted"; then
+		warn "macOS no deja a esta terminal leer los datos de 1Password, y por eso el CLI no ve la app."
+		warn "En System Settings → Privacy & Security → Full Disk Access, prende esta terminal."
+		warn "Luego ciérrala, ábrela y corre setup otra vez."
+	fi
 	echo "De paso, entra a la App Store: el Brewfile instala apps de ahí."
 	read -rp "Enter cuando esté listo (s para seguir sin 1Password): " answer
 	if [[ "$answer" == s ]]; then break; fi
