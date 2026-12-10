@@ -1,55 +1,62 @@
 # AGENTS.md
 
-Jaime Rodas's macOS dotfiles. The repo uses Spanish for commits, comments, and README.
+Jaime Rodas's macOS dotfiles. The repo uses Spanish for commits, comments, user-facing messages, and the README. The repo is public.
+
+## Profiles
+
+`./setup main` sets up the daily machine. `./setup claude` sets up a machine dedicated to Claude: the same development tools, no personal apps, and no 1Password app (it uses its own SSH key and a 1Password service account instead).
 
 ## Structure
 
 ```
-bin/                  # Personal scripts, symlinked by hand into ~/.local/bin (update-all-dependencies)
-Brewfile              # Homebrew packages (CLI tools + casks)
-download              # Bootstrap script: installs Xcode CLI tools, Homebrew, clones repo
-setup                 # Main orchestrator: runs Brewfile then setup.d/*.sh in order
-setup.d/              # Modular, idempotent setup scripts (fish, git, ghostty, mise, 1password, macos)
-fish/                 # Fish shell config + custom functions
-git/                  # Gitconfig template (user details are set locally per machine)
-ghostty/              # Ghostty terminal config (custom dark theme)
-mise/                 # Mise config (Ruby latest)
+bin/                  # Personal scripts, symlinked into ~/.local/bin
+Brewfile              # Homebrew packages for every machine
+Brewfile.main         # Extra packages for the daily machine
+download              # Bootstrap: Xcode CLI tools, clone to ~/Developer/dotfiles, run setup
+setup                 # Orchestrator: Homebrew, the Brewfiles, then setup.d/*.sh in a fixed order
+setup.d/              # Idempotent setup scripts
+claude/               # Claude Code: CLAUDE.md, settings.json, status line
+fish/                 # config.fish, conf.d/, functions/
+git/                  # config (shared settings) and ignore
+mise/                 # config.toml (all language runtimes) and default-gems
+rex/                  # Rex terminal config
+ssh/                  # config (includes only; hosts stay out of the repo)
+zsh/                  # zshenv, zprofile, zshrc: mise shims for non-fish shells
 ```
 
 ## Conventions
 
-- **Symlinks**: Configs live in the repo and are symlinked to their standard locations (~/.config/fish, ~/.gitconfig, etc.)
-- **Idempotency**: Every script in setup.d/ checks whether it's already configured before acting. Running `setup` multiple times is safe.
-- **Spanish**: Commits, comments, and user-facing messages are in Spanish.
-- **Minimalism**: Lean shell config, no bloat. Fish functions only for essentials.
+- **Symlinks**: every config is symlinked file by file from `setup.d/links.sh`, the only place that creates links. A machine can keep its own untracked files next to them.
+- **Location**: scripts find the repo from their own path. Never hardcode it.
+- **Idempotency**: every script in setup.d/ checks state before it acts. Running `setup` again is safe.
+- **Runtimes**: Ruby, Node, Go, Python, Bun and uv come from mise (`mise/config.toml`), never from the Brewfile.
+- **Personal data stays out**: name, email and signing key live in `~/.gitconfig`; SSH hosts in `~/.ssh/config.local`; the 1Password service account token in `~/.config/fish/conf.d/op-token.fish`. None is tracked.
+- **Secrets travel through 1Password**, vault `Developer`: the SSH hosts (document `ssh-hosts`) and the Home Assistant MCP URL (item `home-assistant-mcp`).
 
-## Key tools
+## Things that are easy to break
 
-- **Shell**: Fish (default shell)
-- **Terminal**: Ghostty
-- **Editor**: Nova (`VISUAL=nova`)
-- **Git**: pull with rebase, push with autoSetupRemote, default branch `main`
-- **SSH**: 1Password agent (no traditional ssh-agent)
-- **Version management**: Mise for Ruby
-- **ls replacement**: eza (via `lt` function)
-- **Finance**: fava/beancount (via `moneys` function)
+- `fish/conf.d/brew.fish` must sort before Homebrew's `mise-activate.fish`. If Homebrew enters PATH after mise activates, Homebrew's node and python win over mise's.
+- `git/config` is linked to `~/.config/git/config`. Write personal git settings with `git config --file ~/.gitconfig`, because `--global` writes into the tracked file when `~/.gitconfig` does not exist.
+- `ssh/config` keeps the OrbStack `Include` before any `Host` or `Match` block.
+- `claude/settings.json` is the live Claude Code settings file. Claude Code writes to it, so review its diff before committing.
 
 ## Setup scripts (setup.d/)
 
-Each script uses helpers defined in `setup`: `bold()`, `warn()`, `ask()`, `sep()`.
+Each script is sourced by `setup` and uses its helpers: `bold()`, `warn()`, `ask()`, `sep()`, `link()`, plus `$DOTFILES` and `$PROFILE`.
 
 | Script | Purpose | Idempotency check |
 |---|---|---|
-| fish.sh | Adds fish to /etc/shells, sets as default, symlinks config | Checks symlinks and $SHELL |
-| git.sh | Prompts for name/email, creates local gitconfig, symlinks | Checks global user.name |
-| ghostty.sh | Symlinks config | Checks existing symlink |
-| mise.sh | Symlinks config + runs `mise install` | Checks existing symlink |
-| 1password.sh | Creates ~/.ssh/config with 1Password socket | Looks for "1password" in ssh config |
-| macos.sh | Configures hot corners via `defaults write` | Compares current values |
+| links.sh | Symlinks every config | `link` skips a link that is already right; anything else in the way is kept as `.bak` |
+| fish.sh | Makes fish the default shell | Reads the user's shell with `dscl` |
+| git.sh | Prompts for name, email and (main) signing key | Checks global user.name and user.email |
+| identity.sh | Claude profile only: SSH key, GitHub auth and signing key, service account token | Checks the key file, `user.signingkey` and the token file |
+| ssh.sh | Downloads the SSH hosts from 1Password | Checks `~/.ssh/config.local` |
+| mise.sh | Installs the runtimes | `mise ls --global --missing` |
+| claude.sh | Installs Claude Code, the Rex skill and MCP servers | Checks the binary and `~/.claude.json` |
+| macos.sh | Applies a table of `defaults` values | Compares each current value |
 
 ## When making changes
 
-- Maintain idempotency in setup scripts.
-- New tools go in the Brewfile with their config in a dedicated directory and a setup script in setup.d/.
+- New tools go in a Brewfile, with their config in a dedicated directory and a `link` line in `setup.d/links.sh`.
 - Fish functions go in `fish/functions/<name>.fish`.
-- Never commit personal data (git name/email are configured locally per machine).
+- Never commit personal data, IP addresses or secrets.

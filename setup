@@ -1,7 +1,16 @@
 #!/bin/bash
+# Configura una Mac. Se puede correr las veces que haga falta.
+#
+#   ./setup main     mi compu de diario
+#   ./setup claude   una máquina dedicada a Claude
 set -e
 
-DOTFILES="$HOME/.dotfiles"
+DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROFILE="${1:-}"
+case "$PROFILE" in
+	main | claude) ;;
+	*) echo "Uso: $0 main|claude" >&2; exit 1 ;;
+esac
 
 bold() { tput bold; echo "$1"; tput sgr0; }
 warn() { tput setaf 3; echo "$1"; tput sgr0; }
@@ -12,56 +21,50 @@ ask() {
 	[[ "$answer" == "y" ]]
 }
 
-# --- Xcode CLI Tools ---
-if ! xcode-select -p &>/dev/null; then
-	bold "Installing Xcode Command Line Tools..."
-	xcode-select --install
-	echo "Press enter once the installation is complete."
-	read -r
-else
-	warn "Xcode CLI tools already installed"
-fi
+# link ORIGEN DESTINO: deja DESTINO como symlink a ORIGEN, un archivo del repo.
+# Si ahí ya había otra cosa, la guarda como DESTINO.bak.
+link() {
+	local src="$DOTFILES/$1" dst="$2"
+	if [[ "$(readlink "$dst")" == "$src" ]]; then return 0; fi
+	mkdir -p "$(dirname "$dst")"
+	if [[ -e "$dst" && ! -L "$dst" ]]; then
+		if cmp -s "$src" "$dst"; then
+			rm "$dst"
+		else
+			mv "$dst" "$dst.bak"
+			warn "Guardé lo que había en $dst como $dst.bak"
+		fi
+	fi
+	ln -sfn "$src" "$dst"
+	echo "Enlazado $dst"
+}
 
 # --- Homebrew ---
-sep
-if ! command -v brew &>/dev/null; then
-	bold "Installing Homebrew..."
+if [[ ! -x /opt/homebrew/bin/brew ]]; then
+	bold "Instalando Homebrew..."
 	/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-	eval "$(/opt/homebrew/bin/brew shellenv)"
-else
-	warn "Homebrew already installed"
+fi
+eval "$(/opt/homebrew/bin/brew shellenv)"
+
+# --- Apps ---
+# Brewfile es para todas las máquinas; Brewfile.main, las apps de la de diario.
+sep
+if ask "¿Instalar las apps del Brewfile?"; then
+	brew bundle install --file="$DOTFILES/Brewfile" \
+		|| warn "Algo del Brewfile no se instaló. Revisa arriba y corre setup otra vez."
+	if [[ "$PROFILE" == main ]]; then
+		brew bundle install --file="$DOTFILES/Brewfile.main" \
+			|| warn "Algo del Brewfile.main no se instaló. Revisa arriba y corre setup otra vez."
+	fi
 fi
 
-# --- Brew Bundle ---
-sep
-bold "Installing apps via Homebrew..."
-brew update
-brew bundle install --file="$DOTFILES/Brewfile"
+# --- Lo demás ---
+# identity va antes de ssh: en las máquinas de Claude, de ahí sale el token
+# con el que op baja los hosts.
+for step in links fish git identity ssh mise claude macos; do
+	sep
+	source "$DOTFILES/setup.d/$step.sh"
+done
 
-# --- Fish Shell ---
 sep
-source "$DOTFILES/setup.d/fish.sh"
-
-# --- Ghostty ---
-sep
-source "$DOTFILES/setup.d/ghostty.sh"
-
-# --- Git ---
-sep
-source "$DOTFILES/setup.d/git.sh"
-
-# --- Mise ---
-sep
-source "$DOTFILES/setup.d/mise.sh"
-
-# --- SSH via 1Password ---
-sep
-source "$DOTFILES/setup.d/1password.sh"
-
-# --- macOS ---
-sep
-source "$DOTFILES/setup.d/macos.sh"
-
-# --- Finish ---
-sep
-bold "All done!"
+bold "Listo. Lo que queda a mano está en el README."

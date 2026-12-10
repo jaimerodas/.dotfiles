@@ -1,24 +1,13 @@
 #!/bin/bash
-# Mise setup
+# Los lenguajes van todos por mise: mise/config.toml dice cuáles.
 
-DOTFILES="$HOME/.dotfiles"
-MISE_CONFIG="$HOME/.config/mise/config.toml"
-
-# Check if already configured
-if [[ "$(readlink "$MISE_CONFIG")" == "$DOTFILES/mise/config.toml" ]]; then
-	warn "Mise already configured"
+if [[ -z "$(mise ls --global --missing 2>/dev/null)" ]]; then
+	warn "Los lenguajes de mise ya están instalados"
 	return 0
 fi
 
-if ! ask "Set up mise (Ruby version manager)?"; then return 0; fi
+if ! ask "¿Instalar los lenguajes con mise?"; then return 0; fi
 
-bold "Configuring mise..."
-mkdir -p "$HOME/.config/mise"
-ln -sf "$DOTFILES/mise/config.toml" "$MISE_CONFIG"
-
-if command -v mise &>/dev/null; then
-	bold "Installing Ruby via mise..."
-	mise install
-fi
-
-bold "Mise configured!"
+# Desde $HOME, para que solo cuente la configuración global
+(cd "$HOME" && mise install)
+bold "Lenguajes instalados"

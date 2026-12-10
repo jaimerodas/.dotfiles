@@ -1,0 +1,41 @@
+# Lo que lleva además la compu de diario.
+# A mano, porque no tienen cask: Downright, y las fuentes Latino Gothic y Gotham.
+brew "doctl"
+brew "ffmpeg"
+brew "ghostscript"
+brew "imagemagick"
+brew "iperf3"
+brew "mkvtoolnix"
+brew "pigz"
+brew "poppler"
+brew "qpdf"
+brew "rclone"
+brew "restic"
+brew "rustledger"
+brew "whisper-cpp"
+
+cask "1password"
+cask "affinity"
+cask "antinote"
+cask "autodesk-fusion"
+cask "backblaze"
+cask "homebrew-app"
+cask "nvidia-geforce-now"
+cask "postico"
+cask "prusaslicer"
+cask "soulver"
+cask "tableplus"
+cask "telegram"
+cask "the-unarchiver"
+cask "thumbhost3mf"
+cask "whatsapp"
+cask "wifiman"
+
+mas "1Password for Safari", id: 1569813296
+mas "Coax", id: 6752622762
+mas "Keynote", id: 409183694
+mas "Numbers", id: 409203825
+mas "Pages", id: 409201541
+mas "Pages Creator Studio", id: 361309726
+mas "Paprika Recipe Manager 3", id: 1303222628
+mas "Velja", id: 1607635845
