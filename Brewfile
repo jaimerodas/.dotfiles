@@ -12,6 +12,7 @@ brew "libyaml" # para compilar Ruby
 brew "mas"
 brew "mise"
 brew "mole"
+brew "rclone" # para sync-wallpapers
 brew "tldr"
 
 cask "1password-cli"

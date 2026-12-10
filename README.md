@@ -33,10 +33,12 @@ Los secretos que kamal lee con `op read` tienen que vivir en la bóveda `Develop
 
 ## Los hosts de SSH
 
-No viven en el repo, que es público. Viven en `~/.ssh/config.local` y viajan como un documento de 1Password. Si los cambias:
+No viven en el repo, que es público. Viven en `~/.ssh/config.local` y viajan como la nota `ssh-hosts` de 1Password, en la bóveda `Developer`. Edítalos ahí. Luego, en cada máquina, borra `~/.ssh/config.local` y corre setup.
 
-```bash
-op document edit ssh-hosts ~/.ssh/config.local --vault Developer
-```
+## Los wallpapers
 
-En las otras máquinas, borra `~/.ssh/config.local` y corre setup.
+Viven en un bucket privado de B2. `sync-wallpapers` los sincroniza con `~/Pictures/Wallpapers`: sube lo que solo está en la compu y baja lo que solo está en el bucket. Corre solo los lunes a las 10, y a mano cuando quieras. Su log está en `~/Library/Logs/sync-wallpapers.log`.
+
+Para agregar un wallpaper, ponlo en la carpeta. Para borrar uno, quítalo del bucket y de cada compu: la sincronización solo agrega.
+
+La llave del bucket está en el item `b2-wallpapers` de 1Password.

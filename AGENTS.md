@@ -18,6 +18,7 @@ setup.d/              # Idempotent setup scripts
 claude/               # Claude Code: CLAUDE.md, settings.json, status line
 fish/                 # config.fish, conf.d/, functions/
 git/                  # config (shared settings) and ignore
+launchd/              # LaunchAgents; copied, not linked, so launchd always reads a regular file
 mise/                 # config.toml (all language runtimes) and default-gems
 rex/                  # Rex terminal config
 ssh/                  # config (includes only; hosts stay out of the repo)
@@ -31,13 +32,14 @@ zsh/                  # zshenv, zprofile, zshrc: mise shims for non-fish shells
 - **Idempotency**: every script in setup.d/ checks state before it acts. Running `setup` again is safe.
 - **Runtimes**: Ruby, Node, Go, Python, Bun and uv come from mise (`mise/config.toml`), never from the Brewfile.
 - **Personal data stays out**: name, email and signing key live in `~/.gitconfig`; SSH hosts in `~/.ssh/config.local`; the 1Password service account token in `~/.config/fish/conf.d/op-token.fish`. None is tracked.
-- **Secrets travel through 1Password**, vault `Developer`: the SSH hosts (document `ssh-hosts`) and the Home Assistant MCP URL (item `home-assistant-mcp`).
+- **Secrets travel through 1Password**, vault `Developer`: the SSH hosts (note `ssh-hosts`), the Home Assistant MCP URL (item `home-assistant-mcp`) and the wallpaper bucket key (item `b2-wallpapers`).
 
 ## Things that are easy to break
 
 - `fish/conf.d/brew.fish` must sort before Homebrew's `mise-activate.fish`. If Homebrew enters PATH after mise activates, Homebrew's node and python win over mise's.
 - `git/config` is linked to `~/.config/git/config`. Write personal git settings with `git config --file ~/.gitconfig`, because `--global` writes into the tracked file when `~/.gitconfig` does not exist.
 - `ssh/config` keeps the OrbStack `Include` before any `Host` or `Match` block.
+- `setup.d/wallpapers.sh` edits the undocumented file where macOS stores wallpaper choices. It was verified on macOS 27.2 only.
 - `claude/settings.json` is the live Claude Code settings file. Claude Code writes to it, so review its diff before committing.
 
 ## Setup scripts (setup.d/)
@@ -53,6 +55,7 @@ Each script is sourced by `setup` and uses its helpers: `bold()`, `warn()`, `ask
 | ssh.sh | Downloads the SSH hosts from 1Password | Checks `~/.ssh/config.local` |
 | mise.sh | Installs the runtimes | `mise ls --global --missing` |
 | claude.sh | Installs Claude Code, the Rex skill and MCP servers | Checks the binary and `~/.claude.json` |
+| wallpapers.sh | Connects the B2 bucket in rclone, loads the weekly `sync-wallpapers` agent, points the desktop at `~/Pictures/Wallpapers` | Checks the rclone remote, the loaded agent and the folder each desktop uses |
 | macos.sh | Applies a table of `defaults` values | Compares each current value |
 
 ## When making changes

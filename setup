@@ -61,7 +61,7 @@ fi
 # --- Lo demás ---
 # identity va antes de ssh: en las máquinas de Claude, de ahí sale el token
 # con el que op baja los hosts.
-for step in links fish git identity ssh mise claude macos; do
+for step in links fish git identity ssh mise claude wallpapers macos; do
 	sep
 	source "$DOTFILES/setup.d/$step.sh"
 done
