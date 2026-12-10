@@ -29,11 +29,12 @@ if [[ ! -d /Applications/1Password.app ]]; then
 fi
 
 # `op account list` contesta sin desbloquear nada: solo dice si el CLI ya ve
-# una cuenta.
+# una cuenta. Si no ve la app no da error: contesta vacío.
 until [[ -n "$(op account list)" ]]; do
-	bold "1Password todavía no está listo. En la app:"
+	bold "El CLI de 1Password todavía no ve la app. En 1Password:"
 	echo "  1. Inicia sesión."
-	echo "  2. En Ajustes → Developer, prende el agente SSH y la integración con el CLI."
+	echo "  2. En Settings → Developer, marca \"Integrate with 1Password CLI\" y prende el agente SSH."
+	echo "  3. Si ya estaba marcado, cierra 1Password por completo (⌘Q) y ábrelo otra vez."
 	echo "De paso, entra a la App Store: el Brewfile instala apps de ahí."
 	read -rp "Enter cuando esté listo (s para seguir sin 1Password): " answer
 	if [[ "$answer" == s ]]; then break; fi
