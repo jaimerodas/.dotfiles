@@ -33,7 +33,7 @@ zsh/                  # zshenv, zprofile, zshrc: mise shims for non-fish shells
 - **Idempotency**: every script in setup.d/ checks state before it acts. Running `setup` again is safe.
 - **Runtimes**: Ruby, Node, Go, Python, Bun and uv come from mise (`mise/config.toml`), never from the Brewfile.
 - **Personal data stays out**: name, email and signing key live in `~/.gitconfig`; SSH hosts in `~/.ssh/config.local`; the 1Password service account token in `~/.config/fish/conf.d/op-token.fish`. None is tracked.
-- **Secrets travel through 1Password**, vault `Developer`: the SSH hosts (note `ssh-hosts`), the Home Assistant MCP URL (item `home-assistant-mcp`) and the wallpaper bucket key (item `b2-wallpapers`).
+- **Secrets travel through 1Password**, vault `Developer`: the SSH hosts (note `ssh-hosts`), the Home Assistant MCP URL (item `home-assistant-mcp`) and the wallpaper bucket key (item `b2-wallpapers`). Claude machines read them with a service account, which can read `Developer` but never the `Personal` or `Private` vaults, so deploy secrets must live in `Developer`.
 
 ## Things that are easy to break
 
