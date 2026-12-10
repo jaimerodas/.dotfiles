@@ -23,7 +23,7 @@ git config --file "$LOCAL_GITCONFIG" user.email "$git_email"
 # sale de ahí: es el item de la llave SSH. En las de Claude firma la llave de
 # la máquina: eso lo hace github.sh.
 if [[ "$PROFILE" == main ]]; then
-	signing_key="$(op read "op://Private/mxpg6jq54t5q7w7bpbhudxvnxy/public key" 2>/dev/null || true)"
+	signing_key="$(op read "op://Private/mxpg6jq54t5q7w7bpbhudxvnxy/public key" || true)"
 	if [[ -z "$signing_key" ]]; then
 		read -rp "No pude leer la llave para firmar de 1Password. Pégala (enter para no firmar): " signing_key
 	fi

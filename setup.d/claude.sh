@@ -23,7 +23,7 @@ fi
 # Home Assistant solo en la compu de diario. Su URL lleva un secreto, así que
 # vive en 1Password y no en el repo.
 if [[ "$PROFILE" == main ]] && ! has_mcp home-assistant; then
-	if ha_url="$(op read "op://Developer/home-assistant-mcp/url" 2>/dev/null)"; then
+	if ha_url="$(op read "op://Developer/home-assistant-mcp/url")"; then
 		"$CLAUDE" mcp add --scope user --transport http home-assistant "$ha_url"
 	else
 		warn "No pude leer la URL de Home Assistant de 1Password. Cuando op tenga sesión, corre setup otra vez."

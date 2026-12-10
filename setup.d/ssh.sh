@@ -14,7 +14,7 @@ if [[ -f "$SSH_HOSTS" ]]; then
 	return 0
 fi
 
-ssh_hosts="$(op read "op://Developer/ssh-hosts/notesPlain" 2>/dev/null || true)"
+ssh_hosts="$(op read "op://Developer/ssh-hosts/notesPlain" || true)"
 if [[ -n "$ssh_hosts" ]]; then
 	(umask 077; echo "$ssh_hosts" > "$SSH_HOSTS")
 	bold "Bajé los hosts de SSH de 1Password"

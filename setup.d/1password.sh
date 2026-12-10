@@ -30,7 +30,7 @@ fi
 
 # `op account list` contesta sin desbloquear nada: solo dice si el CLI ya ve
 # una cuenta.
-until [[ -n "$(op account list 2>/dev/null)" ]]; do
+until [[ -n "$(op account list)" ]]; do
 	bold "1Password todavía no está listo. En la app:"
 	echo "  1. Inicia sesión."
 	echo "  2. En Ajustes → Developer, prende el agente SSH y la integración con el CLI."

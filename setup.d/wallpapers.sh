@@ -8,9 +8,9 @@ AGENT="com.jaimerodas.sync-wallpapers"
 
 # --- El bucket: su llave está en 1Password, en el item b2-wallpapers ---
 if ! rclone listremotes 2>/dev/null | grep -qx "wallpapers:"; then
-	b2_id="$(op read "op://Developer/b2-wallpapers/keyID" 2>/dev/null || true)"
-	b2_key="$(op read "op://Developer/b2-wallpapers/applicationKey" 2>/dev/null || true)"
-	b2_bucket="$(op read "op://Developer/b2-wallpapers/bucket" 2>/dev/null || true)"
+	b2_id="$(op read "op://Developer/b2-wallpapers/keyID" || true)"
+	b2_key="$(op read "op://Developer/b2-wallpapers/applicationKey" || true)"
+	b2_bucket="$(op read "op://Developer/b2-wallpapers/bucket" || true)"
 	if [[ -n "$b2_id" && -n "$b2_key" && -n "$b2_bucket" ]]; then
 		rclone config create wallpapers-b2 b2 account="$b2_id" key="$b2_key" >/dev/null
 		rclone config create wallpapers alias remote="wallpapers-b2:$b2_bucket" >/dev/null
