@@ -7,7 +7,7 @@ WALLPAPERS="$HOME/Pictures/Wallpapers"
 AGENT="com.jaimerodas.sync-wallpapers"
 
 # --- El bucket: su llave está en 1Password, en el item b2-wallpapers ---
-if ! rclone listremotes | grep -qx "wallpapers:"; then
+if ! rclone listremotes 2>/dev/null | grep -qx "wallpapers:"; then
 	b2_id="$(op read "op://Developer/b2-wallpapers/keyID" 2>/dev/null || true)"
 	b2_key="$(op read "op://Developer/b2-wallpapers/applicationKey" 2>/dev/null || true)"
 	b2_bucket="$(op read "op://Developer/b2-wallpapers/bucket" 2>/dev/null || true)"
@@ -24,7 +24,7 @@ fi
 # El plist se copia en vez de enlazarse, para que launchd lea un archivo
 # normal. No probé si carga un symlink. Si el plist del
 # repo cambia: launchctl bootout gui/$UID/com.jaimerodas.sync-wallpapers y setup.
-if rclone listremotes | grep -qx "wallpapers:" && ! launchctl print "gui/$UID/$AGENT" &>/dev/null; then
+if rclone listremotes 2>/dev/null | grep -qx "wallpapers:" && ! launchctl print "gui/$UID/$AGENT" &>/dev/null; then
 	mkdir -p "$HOME/Library/LaunchAgents"
 	cp "$DOTFILES/launchd/$AGENT.plist" "$HOME/Library/LaunchAgents/$AGENT.plist"
 	launchctl bootstrap "gui/$UID" "$HOME/Library/LaunchAgents/$AGENT.plist"
