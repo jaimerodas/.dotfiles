@@ -22,21 +22,51 @@ com.apple.finder NewWindowTarget string PfAF
 com.apple.screencapture location string ~/Downloads
 com.apple.desktopservices DSDontWriteNetworkStores bool 1
 NSGlobalDomain AppleInterfaceStyleSwitchesAutomatically bool 1
+com.apple.Safari HomePage string https://start.pati.to/
+com.apple.Safari NewWindowBehavior int 0
+com.apple.Safari NewTabBehavior int 0
+com.apple.Safari IncludeDevelopMenu bool 1
+com.apple.Safari WebKitDeveloperExtrasEnabledPreferenceKey bool 1
+com.apple.Safari WebKitPreferences.developerExtrasEnabled bool 1
+com.apple.Safari ShowOverlayStatusBar bool 1
+com.apple.Safari EnableNarrowTabs bool 1
+com.apple.Safari AutoFillCreditCardData bool 0
+com.apple.Safari AutoFillFromAddressBook bool 0
+com.apple.Safari AutoFillMiscellaneousForms bool 0
+com.apple.Safari PrivateBrowsingRequiresAuthentication bool 1
+com.apple.Safari PrintHeadersAndFooters bool 0
 "
+
+# Las de Safari solo se pueden escribir con Safari cerrado (si no, las pisa al
+# salir) y después de que haya abierto una vez (antes no existe su carpeta).
+# La terminal necesita Full Disk Access para escribirlas.
+safari_ready=true
+if pgrep -xq Safari || [[ ! -d "$HOME/Library/Containers/com.apple.Safari/Data" ]]; then safari_ready=false; fi
+safari_skipped=false
 
 changed=false
 while read -r domain key type value; do
 	if [[ -z "$domain" ]]; then continue; fi
 	if [[ "$(defaults read "$domain" "$key" 2>/dev/null)" == "$value" ]]; then continue; fi
+	if [[ "$domain" == com.apple.Safari ]] && ! $safari_ready; then
+		safari_skipped=true
+		continue
+	fi
 	# `defaults write -bool` solo acepta true o false
 	if [[ "$type" == bool ]]; then
 		if [[ "$value" == 1 ]]; then value=true; else value=false; fi
 	fi
-	defaults write "$domain" "$key" "-$type" "$value"
-	echo "$domain $key = $value"
-	changed=true
+	if defaults write "$domain" "$key" "-$type" "$value"; then
+		echo "$domain $key = $value"
+		changed=true
+	else
+		warn "No pude escribir $domain $key"
+	fi
 done <<< "$PREFS"
 
+if $safari_skipped; then
+	warn "Faltan las preferencias de Safari. Ábrelo una vez, ciérralo y corre setup otra vez."
+fi
 if $changed; then
 	killall Dock Finder SystemUIServer || true
 	bold "Preferencias de macOS aplicadas. Algunas piden cerrar sesión."

@@ -47,3 +47,7 @@ until [[ -n "$(op account list)" ]]; do
 	if [[ "$answer" == s ]]; then break; fi
 done
 if [[ -n "$(op account list 2>/dev/null)" ]]; then warn "1Password está listo"; fi
+
+# El autollenado de contraseñas del sistema. Es el mismo interruptor de
+# System Settings → General → AutoFill & Passwords.
+pluginkit -e use -i com.1password.1password.autofill-extension || true

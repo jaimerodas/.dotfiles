@@ -40,6 +40,7 @@ zsh/                  # zshenv, zprofile, zshrc: mise shims for non-fish shells
 - `fish/conf.d/brew.fish` must sort before Homebrew's `mise-activate.fish`. If Homebrew enters PATH after mise activates, Homebrew's node and python win over mise's.
 - `git/config` is linked to `~/.config/git/config`. Write personal git settings with `git config --file ~/.gitconfig`, because `--global` writes into the tracked file when `~/.gitconfig` does not exist.
 - `ssh/config` keeps the OrbStack `Include` before any `Host` or `Match` block.
+- The terminal that runs `setup` needs Full Disk Access. Without it macOS hides 1Password's data folder, so `op` sees no account and gives no error, and Safari's preferences cannot be written.
 - `setup.d/wallpapers.sh` edits the undocumented file where macOS stores wallpaper choices. It was verified on macOS 27.2 only.
 - `claude/settings.json` is the live Claude Code settings file. Claude Code writes to it, so review its diff before committing.
 
@@ -49,7 +50,7 @@ Each script is sourced by `setup` and uses its helpers: `bold()`, `warn()`, `ask
 
 | Script | Purpose | Idempotency check |
 |---|---|---|
-| 1password.sh | Runs first. Main: installs 1Password and waits until its CLI sees an account. Claude: stores the service account token | `op account list`; the token file |
+| 1password.sh | Runs first. Main: installs 1Password and waits until its CLI sees an account, then turns on its system password autofill. Claude: stores the service account token | `op account list`; the token file |
 | fish.sh | Installs fish if missing and makes it the default shell | Reads the user's shell with `dscl` |
 | git.sh | Prompts for name and email; on main, reads the signing key from 1Password | Checks global user.name and user.email |
 | github.sh | Logs `gh` in. Claude profile: creates the machine's SSH key and registers it for access and signing | `gh auth status`, the key file and `user.signingkey` |
@@ -58,7 +59,7 @@ Each script is sourced by `setup` and uses its helpers: `bold()`, `warn()`, `ask
 | mise.sh | Installs the runtimes, without asking | `mise ls --global --missing` |
 | claude.sh | Installs Claude Code, the Rex skill and MCP servers | Checks the binary and `~/.claude.json` |
 | wallpapers.sh | Connects the B2 bucket in rclone, loads the weekly `sync-wallpapers` agent, points the desktop at `~/Pictures/Wallpapers` | Checks the rclone remote, the loaded agent and the folder each desktop uses |
-| macos.sh | Applies a table of `defaults` values | Compares each current value |
+| macos.sh | Applies a table of `defaults` values, Safari's included | Compares each current value; Safari rows wait until Safari is closed and has run once |
 
 ## When making changes
 
