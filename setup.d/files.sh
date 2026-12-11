@@ -49,3 +49,8 @@ cp "$DOTFILES/launchd/$AGENT.plist" "$HOME/Library/LaunchAgents/$AGENT.plist"
 launchctl bootstrap "gui/$UID" "$HOME/Library/LaunchAgents/$AGENT.plist"
 bold "Sincronizando wallpapers y fuentes por primera vez..."
 "$DOTFILES/bin/sync-files" || warn "La sincronización falló. Corre sync-files para ver por qué."
+# En una compu nueva macOS no vio las fuentes recién bajadas hasta reiniciar
+# su servicio de fuentes, que vuelve a arrancar solo.
+# ponytail: solo aquí. Si las fuentes que llegan después con la tarea semanal
+# tampoco aparecen, mover esta línea a bin/sync-files.
+killall fontd 2>/dev/null || true
