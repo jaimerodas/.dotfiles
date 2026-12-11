@@ -59,13 +59,17 @@ while read -r domain key type value; do
 	if defaults write "$domain" "$key" "-$type" "$value"; then
 		echo "$domain $key = $value"
 		changed=true
+	elif [[ "$domain" == com.apple.Safari ]]; then
+		# Una falla basta: las demás de Safari fallarían igual
+		safari_ready=false
+		safari_skipped=true
 	else
 		warn "No pude escribir $domain $key"
 	fi
 done <<< "$PREFS"
 
 if $safari_skipped; then
-	warn "Faltan las preferencias de Safari. Ábrelo una vez, ciérralo y corre setup otra vez."
+	warn "Faltan las preferencias de Safari. Piden Safari cerrado, que ya haya abierto una vez, y Full Disk Access para esta terminal."
 fi
 if $changed; then
 	killall Dock Finder SystemUIServer || true
