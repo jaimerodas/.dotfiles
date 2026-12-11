@@ -60,6 +60,7 @@ Each script is sourced by `setup` and uses its helpers: `bold()`, `warn()`, `ask
 | mise.sh | Installs the runtimes, without asking | `mise ls --global --missing` |
 | claude.sh | Installs Claude Code, the Rex skill and MCP servers | Checks the binary and `~/.claude.json` |
 | wallpapers.sh | Connects the B2 bucket in rclone, loads the weekly `sync-wallpapers` agent, points the desktop at `~/Pictures/Wallpapers` | Checks the rclone remote, the loaded agent and the folder each desktop uses |
+| dock.sh | Main only. Sets the Dock to the apps and folders listed in the script, in that order. The list wins over manual changes | Compares the names in the Dock with the list |
 | macos.sh | Applies a table of `defaults` values, Safari's included | Compares each current value; Safari rows wait until Safari is closed and has run once |
 
 ## When making changes
