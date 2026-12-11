@@ -27,7 +27,7 @@ zsh/                  # zshenv, zprofile, zshrc: mise shims for non-fish shells
 
 ## Conventions
 
-- **Symlinks**: every config is symlinked file by file from `setup.d/links.sh`, the only place that creates links. A machine can keep its own untracked files next to them.
+- **Symlinks**: every config is symlinked file by file from `setup.d/links.sh`, the only place that creates links. The one exception is `claude/settings.json`, which is copied once. A machine can keep its own untracked files next to them.
 - **Location**: scripts find the repo from their own path. Never hardcode it.
 - **Order**: `setup` runs everything that needs the user first (1Password, default shell, git identity, GitHub login), then the long unattended part. The one exception is `xcode.sh`, which runs again after `Brewfile` installs Xcode and may ask for the password there. A new step that prompts goes in the first group.
 - **Idempotency**: every script in setup.d/ checks state before it acts. Running `setup` again is safe.
@@ -43,7 +43,7 @@ zsh/                  # zshenv, zprofile, zshrc: mise shims for non-fish shells
 - `ssh/config` keeps the OrbStack `Include` before any `Host` or `Match` block. It sets the 1Password agent in `Host *`, not `Match exec`: kamal reads this file with Net::SSH, which ignores `Match`, and deploys then fail to authenticate.
 - The terminal that runs `setup` needs Full Disk Access. Without it macOS hides 1Password's data folder, so `op` sees no account and gives no error, and Safari's preferences cannot be written.
 - `setup.d/wallpapers.sh` edits the undocumented file where macOS stores wallpaper choices. It was verified on macOS 27.2 only.
-- `claude/settings.json` is the live Claude Code settings file. Claude Code writes to it, so review its diff before committing.
+- `claude/settings.json` is a starting point, not the live file. `claude.sh` copies it to `~/.claude/settings.json` once, when the machine has none. Never link it: Claude Code writes project details there (the `autoMode` block), and this repo is public.
 
 ## Setup scripts (setup.d/)
 
@@ -59,7 +59,7 @@ Each script is sourced by `setup` and uses its helpers: `bold()`, `warn()`, `ask
 | ssh.sh | Downloads the SSH hosts from 1Password | Checks `~/.ssh/config.local` |
 | xcode.sh | Accepts the Xcode license and installs its components, with `sudo`. Runs twice: with the steps that need the user, and again after `Brewfile`, which is what installs Xcode. Without the license `brew`, `git`, `python3` and the compiler refuse to run | `xcodebuild -checkFirstLaunchStatus` and `-license check` |
 | mise.sh | Installs the runtimes, without asking | `mise ls --global --missing` |
-| claude.sh | Installs Claude Code, the Rex skill and MCP servers | Checks the binary and `~/.claude.json` |
+| claude.sh | Copies the starting `settings.json`, then installs Claude Code, the Rex skill and MCP servers | Checks that the machine has no settings file, the binary and `~/.claude.json` |
 | files.sh | Connects the B2 bucket in rclone, creates the folders this machine syncs, loads the weekly `sync-files` agent | Checks the rclone remote and the loaded agent |
 | wallpapers.sh | Points the desktop at `~/Pictures/Wallpapers` | Checks the folder each desktop uses |
 | dock.sh | Main only. Sets the Dock to the apps and folders listed in the script, in that order. The list wins over manual changes | Compares the names in the Dock with the list |

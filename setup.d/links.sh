@@ -28,5 +28,4 @@ link mise/config.toml "$HOME/.config/mise/config.toml"
 link rex/init.lua "$HOME/.config/rex/init.lua"
 
 link claude/CLAUDE.md "$HOME/.claude/CLAUDE.md"
-link claude/settings.json "$HOME/.claude/settings.json"
 link claude/statusline-command.sh "$HOME/.claude/statusline-command.sh"
