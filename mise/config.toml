@@ -5,6 +5,9 @@ go = "latest"
 python = "latest"
 bun = "latest"
 uv = "latest"
+# kamal va como herramienta aparte y no como gema de un Ruby: así mise nota
+# cuando falta y sirve con cualquier versión de Ruby.
+"gem:kamal" = "latest"
 
 [settings]
 idiomatic_version_file_enable_tools = ["ruby"]

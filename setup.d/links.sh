@@ -24,7 +24,6 @@ link git/ignore "$HOME/.config/git/ignore"
 link ssh/config "$HOME/.ssh/config"
 
 link mise/config.toml "$HOME/.config/mise/config.toml"
-link mise/default-gems "$HOME/.default-gems"
 
 link rex/init.lua "$HOME/.config/rex/init.lua"
 
