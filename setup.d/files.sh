@@ -9,16 +9,6 @@ AGENT="com.jaimerodas.sync-files"
 mkdir -p "$HOME/Pictures/Wallpapers" "$HOME/Library/Fonts/mono"
 if [[ "$PROFILE" == main ]]; then mkdir -p "$HOME/Library/Fonts/other"; fi
 
-# --- Limpieza de cuando el bucket era solo de wallpapers ---
-# Se puede borrar cuando ninguna compu tenga ya la tarea sync-wallpapers.
-if launchctl print "gui/$UID/com.jaimerodas.sync-wallpapers" &>/dev/null; then
-	launchctl bootout "gui/$UID/com.jaimerodas.sync-wallpapers"
-fi
-rm -f "$HOME/Library/LaunchAgents/com.jaimerodas.sync-wallpapers.plist" "$HOME/.local/bin/sync-wallpapers"
-for old in wallpapers wallpapers-b2; do
-	if rclone listremotes 2>/dev/null | grep -qx "$old:"; then rclone config delete "$old"; fi
-done
-
 # --- El bucket: su llave está en 1Password, en el item b2-setup-files ---
 if ! rclone listremotes 2>/dev/null | grep -qx "setup-files:"; then
 	b2_id="$(op read "op://Developer/b2-setup-files/keyID" || true)"

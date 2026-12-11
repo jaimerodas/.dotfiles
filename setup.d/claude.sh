@@ -10,10 +10,6 @@ SETTINGS="$HOME/.claude/settings.json"
 # no tiene el suyo, y de ahí en adelante cada compu lleva el suyo. No es un
 # enlace porque Claude Code escribe ahí cosas de cada proyecto, y este repo
 # es público. Va antes de instalar Claude Code, por si la instalación crea uno.
-#
-# La primera línea es de cuando sí era un enlace al repo: lo vuelve un archivo
-# normal. Se puede borrar cuando ninguna compu lo tenga así.
-if [[ -L "$SETTINGS" ]]; then cp "$SETTINGS" "$SETTINGS.tmp" && mv "$SETTINGS.tmp" "$SETTINGS"; fi
 if [[ ! -e "$SETTINGS" ]]; then
 	mkdir -p "$HOME/.claude"
 	cp "$DOTFILES/claude/settings.json" "$SETTINGS"
