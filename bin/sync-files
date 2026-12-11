@@ -1,0 +1,30 @@
+#!/bin/bash
+# Sincroniza con el bucket de B2 las carpetas que comparten mis compus:
+#
+#   ~/Pictures/Wallpapers   wallpapers
+#   ~/Library/Fonts/mono    fonts/mono    las fuentes de código
+#   ~/Library/Fonts/other   fonts/other   las demás
+#
+# Sube lo que solo está aquí y baja lo que solo está allá: lo que agrego en
+# una compu llega a las demás la siguiente vez que ellas corren esto. Una
+# carpeta que no existe en esta compu se salta; setup.d/files.sh crea las que
+# le tocan a cada una.
+#
+# launchd lo corre una vez a la semana (launchd/com.jaimerodas.sync-files.plist),
+# y se puede correr a mano cuando sea. setup.d/files.sh conecta el bucket.
+#
+# ponytail: solo agrega. Para borrar algo hay que quitarlo del bucket y de
+# cada compu. Si eso estorba, cambiar a `rclone bisync`.
+set -euo pipefail
+PATH="/opt/homebrew/bin:$PATH" # launchd no trae Homebrew en el PATH
+
+sync() { # carpeta de aquí, carpeta del bucket
+	if [[ ! -d "$1" ]]; then return 0; fi
+	echo "$(date '+%Y-%m-%d %H:%M') sincronizando $2"
+	rclone copy "$1" "setup-files:$2" --exclude .DS_Store
+	rclone copy "setup-files:$2" "$1"
+}
+
+sync "$HOME/Pictures/Wallpapers" wallpapers
+sync "$HOME/Library/Fonts/mono" fonts/mono
+sync "$HOME/Library/Fonts/other" fonts/other

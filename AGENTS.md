@@ -33,7 +33,8 @@ zsh/                  # zshenv, zprofile, zshrc: mise shims for non-fish shells
 - **Idempotency**: every script in setup.d/ checks state before it acts. Running `setup` again is safe.
 - **Runtimes**: Ruby, Node, Go, Python, Bun and uv come from mise (`mise/config.toml`), never from the Brewfile. kamal is a mise tool too (`gem:kamal`), not a default gem: mise installs default gems only together with a Ruby, so a failed first install left kamal missing for good.
 - **Personal data stays out**: name, email and signing key live in `~/.gitconfig`; SSH hosts in `~/.ssh/config.local`; the 1Password service account token in `~/.config/fish/conf.d/op-token.fish`. None is tracked.
-- **Secrets travel through 1Password**, vault `Developer`: the SSH hosts (note `ssh-hosts`), the Home Assistant MCP URL (item `home-assistant-mcp`) and the wallpaper bucket key (item `b2-wallpapers`). Claude machines read them with a service account, which can read `Developer` but never the `Personal` or `Private` vaults, so deploy secrets must live in `Developer`.
+- **Shared files**: one private B2 bucket holds what the machines share: `wallpapers/`, `fonts/mono/` (code fonts) and `fonts/other/`. `bin/sync-files` copies each one both ways, add-only, with `~/Pictures/Wallpapers`, `~/Library/Fonts/mono` and `~/Library/Fonts/other`. It skips a folder the machine does not have, and `files.sh` creates `fonts/other` on `main` only. Fonts stay out of the repo: most are licensed. A new kind of shared file is one more folder in the bucket and one more line in `sync-files`.
+- **Secrets travel through 1Password**, vault `Developer`: the SSH hosts (note `ssh-hosts`), the Home Assistant MCP URL (item `home-assistant-mcp`) and the key of the shared files bucket (item `b2-setup-files`). Claude machines read them with a service account, which can read `Developer` but never the `Personal` or `Private` vaults, so deploy secrets must live in `Developer`.
 
 ## Things that are easy to break
 
@@ -59,7 +60,8 @@ Each script is sourced by `setup` and uses its helpers: `bold()`, `warn()`, `ask
 | xcode.sh | Accepts the Xcode license and installs its components, with `sudo`. Runs twice: with the steps that need the user, and again after `Brewfile`, which is what installs Xcode. Without the license `brew`, `git`, `python3` and the compiler refuse to run | `xcodebuild -checkFirstLaunchStatus` and `-license check` |
 | mise.sh | Installs the runtimes, without asking | `mise ls --global --missing` |
 | claude.sh | Installs Claude Code, the Rex skill and MCP servers | Checks the binary and `~/.claude.json` |
-| wallpapers.sh | Connects the B2 bucket in rclone, loads the weekly `sync-wallpapers` agent, points the desktop at `~/Pictures/Wallpapers` | Checks the rclone remote, the loaded agent and the folder each desktop uses |
+| files.sh | Connects the B2 bucket in rclone, creates the folders this machine syncs, loads the weekly `sync-files` agent | Checks the rclone remote and the loaded agent |
+| wallpapers.sh | Points the desktop at `~/Pictures/Wallpapers` | Checks the folder each desktop uses |
 | dock.sh | Main only. Sets the Dock to the apps and folders listed in the script, in that order. The list wins over manual changes | Compares the names in the Dock with the list |
 | macos.sh | Applies a table of `defaults` values, Safari's included | Compares each current value; Safari rows wait until Safari is closed and has run once |
 

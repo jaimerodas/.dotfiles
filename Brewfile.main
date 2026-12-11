@@ -1,5 +1,5 @@
 # Lo que lleva además la compu de diario.
-# A mano, porque no tienen cask: Downright, y las fuentes Latino Gothic y Gotham.
+# A mano, porque no tiene cask: Downright.
 brew "doctl"
 brew "ffmpeg"
 brew "ghostscript"

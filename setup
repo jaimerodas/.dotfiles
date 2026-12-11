@@ -75,7 +75,7 @@ if $install_apps; then
 			|| warn "Algo del Brewfile.main no se instaló. Revisa arriba y corre setup otra vez."
 	fi
 fi
-run_steps links ssh mise claude wallpapers dock macos
+run_steps links ssh mise claude files wallpapers dock macos
 
 sep
 bold "Listo. Lo que queda a mano está en el README."

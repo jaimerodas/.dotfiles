@@ -17,6 +17,7 @@ brew "tlrc"
 
 cask "1password-cli"
 cask "claude"
+cask "font-jetbrains-mono"
 cask "font-maple-mono" # la fuente de Nova
 cask "font-maple-mono-nf"
 cask "google-chrome"

@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>Label</key>
-	<string>com.jaimerodas.sync-wallpapers</string>
+	<string>com.jaimerodas.sync-files</string>
 	<!-- Por sh, porque launchd no expande $HOME -->
 	<key>ProgramArguments</key>
 	<array>
 		<string>/bin/sh</string>
 		<string>-c</string>
-		<string>exec "$HOME/.local/bin/sync-wallpapers" >> "$HOME/Library/Logs/sync-wallpapers.log" 2>&amp;1</string>
+		<string>exec "$HOME/.local/bin/sync-files" >> "$HOME/Library/Logs/sync-files.log" 2>&amp;1</string>
 	</array>
 	<!-- Los lunes a las 10. Si la compu estaba dormida, corre al despertar. -->
 	<key>StartCalendarInterval</key>

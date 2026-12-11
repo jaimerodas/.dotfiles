@@ -12,5 +12,5 @@ Después queda a mano:
 
 - En Safari, prender las extensiones y escoger el buscador.
 - Abrir Postgres.app una vez.
-- En `main`, instalar Downright y las fuentes Latino Gothic y Gotham.
+- En `main`, instalar Downright.
 - En `claude`, tener antes el token de una cuenta de servicio de 1Password, y al final correr desde la de diario el comando que setup imprime para los droplets.
