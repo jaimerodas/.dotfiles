@@ -9,9 +9,9 @@
 #      los avisos de Dependabot, corre las pruebas y hace commit (sin push).
 #   2. Preguntar: si Claude dejó una pregunta, la muestra, y tu respuesta se
 #      la manda a la misma sesión de Claude para que siga.
-#   3. Publicar: muestra el plan, y si dices que sí, git push, cierra los PRs
-#      de Dependabot que el commit ya incluye, y kamal deploy si el repo tiene
-#      config/deploy.yml.
+#   3. Publicar: muestra el plan, y si dices que sí, git push, le pide a
+#      Dependabot que rehaga sus PRs (cierra los que el commit ya incluye), y
+#      kamal deploy si el repo tiene config/deploy.yml.
 #   4. Resumir: imprime qué pasó en cada app y lo guarda con los logs.
 #
 # Una corrida que quedó a medias se termina con la siguiente: una pregunta sin
@@ -68,8 +68,6 @@ Contesta con:
   needs_you, o failed (algo se rompió y no hay commit).
 - summary: una o dos frases. Las versiones del lenguaje, cuántas dependencias
   subieron y cuáles importan, y qué avisos cerraste.
-- covered_prs: los números de los PRs de Dependabot de la lista cuya versión,
-  o una más nueva, quedó en tus commits.
 - question: con needs_you, la decisión. Con failed, qué se rompió. Si no,
   vacío. Escríbela así: una línea de contexto, luego una opción por línea con
   su letra (A, B, C), y al final tu recomendación.
@@ -80,18 +78,16 @@ EOF
 # Lo que el script le manda a Claude después de tu respuesta.
 CONTINUE_PROMPT='Sigue con la actualización según mi respuesta, con las mismas
 reglas. Contesta con el mismo formato: el summary describe toda la
-actualización, no solo este paso, y covered_prs incluye todos los PRs que
-cubren tus commits.'
+actualización, no solo este paso.'
 
 SCHEMA='{
   "type": "object",
   "properties": {
     "status": { "type": "string", "enum": ["ready", "nothing", "needs_you", "failed"] },
     "summary": { "type": "string" },
-    "covered_prs": { "type": "array", "items": { "type": "integer" } },
     "question": { "type": "string" }
   },
-  "required": ["status", "summary", "covered_prs", "question"]
+  "required": ["status", "summary", "question"]
 }'
 
 # De lo que Claude va haciendo, una línea por herramienta que usa.
@@ -305,7 +301,7 @@ $CONTINUE_PROMPT" "$(session_of "$app")"
 # apps listas con commits sin push, y las que se quedaron sin deploy en la
 # corrida anterior.
 publish_all() {
-	local app pr to_publish=""
+	local app prs to_publish=""
 	for app in "$@"; do
 		case $(state "$app") in ready | nothing) ;; *) continue ;; esac
 		if [ -n "$(unpushed "$app")" ] || [ "$(previous_state "$app")" = undeployed ]; then
@@ -321,7 +317,8 @@ publish_all() {
 		unpushed "$app" | sed 's/^/    /'
 		[ -z "$(unpushed "$app")" ] && echo "    solo falta kamal deploy"
 		has_kamal "$app" || echo "    sin deploy: no usa kamal"
-		for pr in $(covered_prs "$app"); do echo "    cierra el PR #$pr"; done
+		prs=$(dependabot_prs "$app")
+		[ -n "$prs" ] && echo "    pide a Dependabot rehacer$(printf ' #%s' $prs)"
 	done
 	notify "El plan está listo para publicar"
 	if ! ask "¿Publico$to_publish?"; then
@@ -337,13 +334,13 @@ publish_all() {
 }
 
 publish() {
-	local app=$1 closed
+	local app=$1 asked
 	cd "$APPS_DIR/$app"
 	if ! git push --quiet; then
 		set_state "$app" unpushed "git push falló. El commit sigue local."
 		return
 	fi
-	closed=$(close_prs "$app")
+	asked=$(recreate_prs "$app")
 	if has_kamal "$app"; then
 		if ! start_docker; then
 			set_state "$app" undeployed "Docker no arrancó. Falta kamal deploy."
@@ -354,25 +351,20 @@ publish() {
 			return
 		fi
 	fi
-	set_state "$app" published "${closed:+PRs cerrados:$closed.}"
+	set_state "$app" published "${asked:+Le pedí a Dependabot rehacer$asked.}"
 }
 
-# Los PRs de Dependabot que Claude dice que su commit ya incluye. Solo los de
-# la lista que leímos de GitHub, para nunca cerrar uno que no sea de Dependabot.
-covered_prs() {
-	jq -r --slurpfile open "$LOG_DIR/$1.prs.json" \
-		'.structured_output.covered_prs[]? | select(IN($open[0][].number))' \
-		"$LOG_DIR/$1.claude.json" 2>/dev/null
-}
+# Los PRs de Dependabot abiertos ahora en GitHub.
+dependabot_prs() { (cd "$APPS_DIR/$1" && gh pr list --author app/dependabot --state open --json number --jq '.[].number'); }
 
-# Cierra esos PRs e imprime sus números.
-# ponytail: solo cierra los que Claude reporta; los demás los cierra
-# Dependabot solo cuando ve la versión nueva.
-close_prs() {
-	local sha pr
-	sha=$(git -C "$APPS_DIR/$1" rev-parse --short HEAD)
-	for pr in $(covered_prs "$1"); do
-		gh pr close "$pr" --comment "Incluido en $sha." >/dev/null && printf ' #%s' "$pr"
+# Le pide a Dependabot que rehaga cada PR sobre el main nuevo, e imprime sus
+# números. Dependabot cierra los que el push ya incluye. No espera: tarda unos
+# minutos, y cada corrida que publica se lo vuelve a pedir a los que sigan
+# abiertos.
+recreate_prs() {
+	local pr
+	for pr in $(dependabot_prs "$1"); do
+		gh pr comment "$pr" --body "@dependabot recreate" >/dev/null && printf ' #%s' "$pr"
 	done
 }
 
@@ -408,7 +400,8 @@ summary() {
 }
 
 # Lo que Dependabot sigue teniendo abierto en GitHub. GitHub tarda un poco en
-# cerrar un aviso después del push, así que un aviso puede salir aquí todavía.
+# cerrar un aviso después del push, y Dependabot unos minutos en rehacer sus
+# PRs, así que algunos pueden salir aquí todavía.
 dependabot_left() {
 	local prs alerts
 	cd "$APPS_DIR/$1" 2>/dev/null || return
