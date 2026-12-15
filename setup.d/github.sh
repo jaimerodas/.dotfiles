@@ -17,6 +17,12 @@ else
 	warn "gh ya tiene sesión en GitHub"
 fi
 
+# download clona por HTTPS porque la Mac nueva aún no tiene llave. Para hacer push, SSH.
+if [[ "$(git -C "$DOTFILES" remote get-url origin)" == https://github.com/* ]]; then
+	git -C "$DOTFILES" remote set-url origin git@github.com:jaimerodas/.dotfiles.git
+	bold "El repo de dotfiles ahora hace push por SSH"
+fi
+
 if [[ "$PROFILE" != claude ]]; then return 0; fi
 
 KEY="$HOME/.ssh/id_ed25519"
