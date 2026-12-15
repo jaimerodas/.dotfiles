@@ -1,7 +1,7 @@
 #!/bin/bash
 # Pone al día las dependencias de mis apps con Claude, y las publica.
 #
-#   update-all-dependencies                  todas las apps
+#   update-all-dependencies                  mis repos en ~/Developer
 #   update-all-dependencies gastitos moneys  solo esas
 #
 # Va en cuatro pasos, cada uno sobre todas las apps:
@@ -10,7 +10,8 @@
 #   2. Preguntar: si Claude dejó una pregunta, la muestra, y tu respuesta se
 #      la manda a la misma sesión de Claude para que siga.
 #   3. Publicar: muestra el plan, y si dices que sí, git push, cierra los PRs
-#      de Dependabot que el commit ya incluye, y kamal deploy.
+#      de Dependabot que el commit ya incluye, y kamal deploy si el repo tiene
+#      config/deploy.yml.
 #   4. Resumir: imprime qué pasó en cada app y lo guarda con los logs.
 #
 # Una corrida que quedó a medias se termina con la siguiente: una pregunta sin
@@ -23,7 +24,6 @@
 set -uo pipefail
 
 APPS_DIR="$HOME/Developer"
-DEFAULT_APPS=(moneys dineritos gastitos tinystart tinylinks)
 BUDGET_USD=5 # lo más que Claude puede gastar cada vez que corre en una app
 LOG_ROOT="$HOME/Library/Logs/update-all-dependencies"
 LOG_DIR="$LOG_ROOT/$(date +%Y-%m-%d-%H%M%S)"
@@ -129,6 +129,16 @@ previous_run() {
 		fi
 	done
 }
+
+# Los repos en $APPS_DIR cuyo origin es mío en GitHub.
+my_repos() {
+	local dir
+	for dir in "$APPS_DIR"/*/; do
+		git -C "$dir" remote get-url origin 2>/dev/null | grep -qE 'github\.com[:/]jaimerodas/' && basename "$dir"
+	done
+}
+
+has_kamal() { [ -f "$APPS_DIR/$1/config/deploy.yml" ]; }
 
 previous_state() {
 	local dir
@@ -310,6 +320,7 @@ publish_all() {
 		echo "  $app"
 		unpushed "$app" | sed 's/^/    /'
 		[ -z "$(unpushed "$app")" ] && echo "    solo falta kamal deploy"
+		has_kamal "$app" || echo "    sin deploy: no usa kamal"
 		for pr in $(covered_prs "$app"); do echo "    cierra el PR #$pr"; done
 	done
 	notify "El plan está listo para publicar"
@@ -333,13 +344,15 @@ publish() {
 		return
 	fi
 	closed=$(close_prs "$app")
-	if ! start_docker; then
-		set_state "$app" undeployed "Docker no arrancó. Falta kamal deploy."
-		return
-	fi
-	if ! kamal deploy; then
-		set_state "$app" undeployed "kamal deploy falló. El push ya está hecho."
-		return
+	if has_kamal "$app"; then
+		if ! start_docker; then
+			set_state "$app" undeployed "Docker no arrancó. Falta kamal deploy."
+			return
+		fi
+		if ! kamal deploy; then
+			set_state "$app" undeployed "kamal deploy falló. El push ya está hecho."
+			return
+		fi
 	fi
 	set_state "$app" published "${closed:+PRs cerrados:$closed.}"
 }
@@ -416,7 +429,9 @@ next_step() {
 
 # --- main ----------------------------------------------------------------------
 
-[ $# -eq 0 ] && set -- "${DEFAULT_APPS[@]}"
+# shortcut: separa los nombres por espacios; si un repo tiene un espacio en el nombre, hay que usar un arreglo.
+[ $# -eq 0 ] && set -- $(my_repos)
+[ $# -eq 0 ] && { echo "No encontré repos míos en $APPS_DIR." >&2; exit 1; }
 mkdir -p "$LOG_DIR"
 
 i=0
