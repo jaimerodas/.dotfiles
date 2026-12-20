@@ -26,6 +26,7 @@ cask "orbstack"
 cask "postgres-app"
 cask "rex-app"
 cask "safari-technology-preview"
+cask "tailscale-app"
 
 mas "TestFlight", id: 899247664
 mas "Xcode", id: 497799835
