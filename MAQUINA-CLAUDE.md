@@ -23,7 +23,6 @@ flowchart LR
 Ten listo este equipo:
 
 - Un cable Ethernet al router.
-- Un dummy plug HDMI, o la app [BetterDisplay](https://github.com/waydabber/BetterDisplay). Sin pantalla, macOS usa una pantalla virtual lenta, y Screen Sharing se ve mal.
 - Un monitor, un teclado y un mouse, para los pasos 1 a 3.
 
 Y estas cuentas:
@@ -110,8 +109,8 @@ En los comandos, `<nombre>` es el nombre de red de la Mac. Tailscale lo encuentr
     ssh <nombre> cat .ssh/id_ed25519.pub | ssh <droplet> 'cat >> ~/.ssh/authorized_keys'
     ```
 
-4. Abre Screen Sharing y conéctate a `<nombre>`.
-5. Desconecta el monitor, el teclado y el mouse de la Mac. Conecta el dummy plug.
+4. Abre Screen Sharing, conéctate a `<nombre>` y elige la pantalla virtual. Se ve nítida sin monitor, así que no hace falta un dummy plug HDMI.
+5. Desconecta el monitor, el teclado y el mouse de la Mac. Si luego algo que dibuja en pantalla falla sin monitor, como el simulador de iOS, conecta un dummy plug HDMI.
 
 ## 5. Simulacro
 
