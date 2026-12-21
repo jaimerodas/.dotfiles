@@ -1,6 +1,10 @@
 # OrbStack pide que su Include vaya antes de cualquier bloque Host.
 Include ~/.orbstack/ssh/config
 
+# La guarda de Rex (setup.d/rex.sh). Va arriba, porque ssh se queda con el
+# primer SetEnv que lee.
+Include ~/.config/rex/ssh_config
+
 # Los hosts, fuera del repo. setup.d/ssh.sh dice cómo viajan entre máquinas.
 Include ~/.ssh/config.local
 

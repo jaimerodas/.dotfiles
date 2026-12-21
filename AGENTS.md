@@ -40,7 +40,7 @@ zsh/                  # zshenv, zprofile, zshrc: mise shims for non-fish shells
 
 - `fish/conf.d/brew.fish` must sort before Homebrew's `mise-activate.fish`. If Homebrew enters PATH after mise activates, Homebrew's node and python win over mise's.
 - `git/config` is linked to `~/.config/git/config`. Write personal git settings with `git config --file ~/.gitconfig`, because `--global` writes into the tracked file when `~/.gitconfig` does not exist.
-- `ssh/config` keeps the OrbStack `Include` before any `Host` or `Match` block. It sets the 1Password agent in `Host *`, not `Match exec`: kamal reads this file with Net::SSH, which ignores `Match`, and deploys then fail to authenticate.
+- `ssh/config` keeps the OrbStack `Include` before any `Host` or `Match` block, then Rex's guard, which must come before any `SetEnv` because ssh keeps the first one. It sets the 1Password agent in `Host *`, not `Match exec`: kamal reads this file with Net::SSH, which ignores `Match`, and deploys then fail to authenticate.
 - The terminal that runs `setup` needs Full Disk Access. Without it macOS hides 1Password's data folder, so `op` sees no account and gives no error, and Safari's preferences cannot be written.
 - `setup.d/server.sh` turns off SSH password logins as soon as `~/.ssh/authorized_keys` holds a key, and those keys come from the GitHub account. If a machine's key is not on GitHub, that machine cannot get in over SSH, only through Screen Sharing.
 - `setup.d/wallpapers.sh` edits the undocumented file where macOS stores wallpaper choices. It was verified on macOS 27.2 only.
@@ -63,7 +63,7 @@ Each script is sourced by `setup` and uses its helpers: `bold()`, `warn()`, `ask
 | server.sh | Claude only, with `sudo`. Sets `pmset` so the Mac never sleeps and powers on after an outage. Turns on the firewall and Remote Login, and turns off automatic macOS upgrades. Adds the account's GitHub keys (except `claude@` ones) to `authorized_keys`, then turns off SSH password logins | `pmset -g`, `socketfilterfw --getglobalstate`, the `SoftwareUpdate` value, port 22, each key in `authorized_keys`, the `sshd_config.d` file |
 | mise.sh | Installs the runtimes, without asking | `mise ls --global --missing` |
 | claude.sh | Copies the starting `settings.json`, then installs Claude Code, the Rex skill and MCP servers | Checks that the machine has no settings file, the binary and `~/.claude.json` |
-| rex.sh | Claude only. Adds Rex to the Login Items, so sessions come back after a reboot. It skips `rex terminfo setup`, whose ssh guard needs an absolute path in the linked `~/.ssh/config` | The login items from System Events |
+| rex.sh | Installs Rex's terminfo entry and its ssh guard. `ssh/config` includes the guard, because Rex does not edit a linked `~/.ssh/config`. Claude only: adds Rex to the Login Items, so sessions come back after a reboot | `rex terminfo status` says `Ready`; the login items from System Events |
 | files.sh | Connects the B2 bucket in rclone, creates the folders this machine syncs, loads the weekly `sync-files` agent | Checks the rclone remote and the loaded agent |
 | wallpapers.sh | Points the desktop at `~/Pictures/Wallpapers` | Checks the folder each desktop uses |
 | dock.sh | Main only. Sets the Dock to the apps and folders listed in the script, in that order. The list wins over manual changes | Compares the names in the Dock with the list |
