@@ -1,33 +1,143 @@
 # Mac dedicada a Claude
 
-El perfil `claude` deja una Mac lista para correr Claude Code todo el día, sin pantalla.
+El perfil `claude` deja una Mac mini lista para correr Claude Code todo el día, sin pantalla. Sigue los pasos en orden el día que la configures.
 
-## Antes de correrlo
+```mermaid
+flowchart LR
+  subgraph mac["En la Mac, con monitor"]
+    p1["1. Primer arranque"]
+    p3["3. Terminar a mano"]
+  end
+  subgraph solo["Setup corre solo"]
+    p2["2. Correr setup"]
+  end
+  subgraph laptop["Desde la compu de diario"]
+    p4["4. Conectarse"]
+    p5["5. Simulacro"]
+  end
+  p1 --> p2 --> p3 --> p4 --> p5
+```
 
-- En Setup Assistant, no prendas FileVault ni entres a iCloud.
-- Usa una contraseña que no uses en ningún otro lado. El inicio de sesión automático la guarda casi sin protección.
-- Entra a la App Store (Store → Sign In). El Brewfile instala Xcode de ahí.
-- Prende Screen Sharing (System Settings → General → Sharing). Si SSH falla, es la otra forma de entrar.
-- Dale Full Disk Access a la terminal (System Settings → Privacy & Security) y ábrela otra vez.
-- Ten a la mano el token de una cuenta de servicio de 1Password que lea el vault `Developer`.
-- Revisa que la llave SSH de la compu de diario esté en GitHub como llave de acceso. Setup copia las llaves de GitHub a la máquina y luego apaga las contraseñas de SSH.
+## Antes de empezar
 
-## Correrlo
+Ten listo este equipo:
+
+- Un cable Ethernet al router.
+- Un dummy plug HDMI, o la app [BetterDisplay](https://github.com/waydabber/BetterDisplay). Sin pantalla, macOS usa una pantalla virtual lenta, y Screen Sharing se ve mal.
+- Una reserva DHCP en el router para la MAC de Ethernet de la Mac, para que su IP no cambie.
+- Un monitor, un teclado y un mouse, para los pasos 1 a 3.
+
+Y estas cuentas:
+
+- Una suscripción de Claude. Remote Control no funciona con una API key.
+- Una cuenta de Tailscale.
+- El token de una cuenta de servicio de 1Password que lea el vault `Developer`.
+- La llave SSH de la compu de diario en GitHub, como llave de acceso. Setup copia las llaves de GitHub a la Mac y luego apaga las contraseñas de SSH.
+- Rex y la app de Claude en la compu de diario y en el iPhone.
+
+Si la Mac va a compilar apps de iOS, prepárale su propio Apple ID:
+
+1. Crea el Apple ID, con tu número de teléfono para los códigos.
+2. Guarda su contraseña en el vault `Developer`.
+3. En App Store Connect → Users and Access, invítalo a tu equipo con el rol Developer.
+
+## 1. Primer arranque
+
+1. Si la Mac ya se usó, bórrala: System Settings → General → Transfer or Reset → Erase All Content and Settings.
+2. Conecta el Ethernet y empieza Setup Assistant.
+3. Crea tu cuenta con una contraseña que no uses en ningún otro lado. El inicio de sesión automático la guarda casi sin protección.
+4. No prendas FileVault. El inicio de sesión automático lo necesita apagado.
+5. No entres a iCloud.
+6. Instala las actualizaciones de macOS.
+7. Prende Screen Sharing: System Settings → General → Sharing.
+8. En la App Store, entra con tu Apple ID principal: Store → Sign In. El Brewfile instala Xcode y TestFlight de ahí.
+9. Dale Full Disk Access a Terminal: System Settings → Privacy & Security → Full Disk Access.
+10. Cierra Terminal con ⌘Q y ábrela otra vez.
+
+## 2. Correr setup
 
 ```bash
 sh -c "$(curl -fsSL https://raw.githubusercontent.com/jaimerodas/.dotfiles/main/download)" download claude
 ```
 
-Al final abre Safari una vez, ciérralo y corre `~/Developer/dotfiles/setup claude` otra vez.
+Las preguntas llegan en este orden:
 
-## Después
+1. Un diálogo para instalar las Command Line Tools de Xcode. Instálalas y da enter en Terminal.
+2. Homebrew pide tu contraseña y un enter.
+3. "¿Instalar las apps del Brewfile?": `y`.
+4. "¿Cómo se llama esta Mac?": por ejemplo `Hal 9000`. En la red queda `hal-9000`, y la llave de GitHub, Tailscale y Rex usan ese nombre.
+5. El token de 1Password.
+6. "¿Dejar fish como shell por defecto?": `y`, y tu contraseña.
+7. "¿Configurar git?": `y`, tu nombre y tu correo.
+8. GitHub: da enter y aprueba el código en el navegador.
+9. Tu contraseña, para la configuración de servidor.
 
-- Prende el inicio de sesión automático (System Settings → Users & Groups).
-- Abre Tailscale e inicia sesión. En la consola de Tailscale, apaga el vencimiento de la llave de la máquina.
-- Abre Postgres.app una vez.
-- Abre Rex. En Settings → Server, inicia sesión en Tailscale y prende Serve over Tailscale.
-- En un panel de Rex, corre `claude` e inicia sesión. Luego abre `/config` y prende "Push when actions required".
-- Si la máquina va a compilar apps de iOS, entra a Xcode → Settings → Accounts con su propio Apple ID.
-- Desde la compu de diario, deja entrar a la máquina a cada droplet:
-  `ssh <máquina> cat .ssh/id_ed25519.pub | ssh <droplet> 'cat >> ~/.ssh/authorized_keys'`
-- Haz el simulacro: reinicia la máquina, desconéctala de la corriente y revisa que vuelvan SSH, Tailscale, Rex y la sesión de Claude.
+Entre preguntas, setup puede pedir tu contraseña otra vez para `sudo`.
+
+Durante la parte larga, acepta estas tres cosas:
+
+- Tu contraseña, para dos instaladores y la licencia de Xcode.
+- La extensión de sistema de Tailscale, en System Settings → Privacy & Security.
+- Que Terminal controle System Events, para que Rex abra al iniciar sesión.
+
+Si algo falla, corre `~/Developer/dotfiles/setup claude` otra vez. Cada paso se salta lo que ya está hecho.
+
+Al final, abre Safari una vez, ciérralo y corre `~/Developer/dotfiles/setup claude` otra vez. Las preferencias de Safari piden que Safari ya haya abierto.
+
+## 3. Terminar a mano
+
+1. Prende el inicio de sesión automático: System Settings → Users & Groups.
+2. Abre Tailscale, inicia sesión y acepta su VPN.
+3. En la consola de Tailscale, apaga el vencimiento de la llave de la Mac. Si no, la Mac sale de la tailnet en unos meses.
+4. Abre Postgres.app una vez.
+5. Abre Rex. En Settings → Server, inicia sesión en Tailscale y prende Serve over Tailscale.
+6. En un panel de Rex, corre `claude`. Copia el link de inicio de sesión con `c`, ábrelo en el navegador y aprueba.
+7. En Claude Code, abre `/config` y prende "Push when actions required".
+8. Si le preparaste un Apple ID, entra con él en Xcode → Settings → Accounts.
+
+## 4. Conectarse desde la compu de diario
+
+En los comandos, `<nombre>` es el nombre de red de la Mac y `<usuario>` es su cuenta.
+
+1. Corre `ssh <usuario>@<nombre>.local`. Si dice "Permission denied (publickey)", tu llave no está en GitHub. Agrégala y corre setup en la Mac otra vez.
+2. Agrega la Mac a `~/.ssh/config.local`:
+
+    ```
+    Host <nombre>
+      HostName <nombre>
+      User <usuario>
+      ServerAliveInterval 30
+    ```
+
+3. Sube el archivo a 1Password, para que las otras máquinas lo reciban:
+
+    ```bash
+    op item edit ssh-hosts --vault Developer "notesPlain=$(cat ~/.ssh/config.local)"
+    ```
+
+4. En Rex, conéctate a `ssh://<nombre>`. En ese panel, corre `rex server tailscale pair` y escanea el QR con el iPhone.
+5. Deja entrar a la Mac a cada droplet:
+
+    ```bash
+    ssh <nombre> cat .ssh/id_ed25519.pub | ssh <droplet> 'cat >> ~/.ssh/authorized_keys'
+    ```
+
+6. Abre Screen Sharing y conéctate a `<nombre>`.
+7. Desconecta el monitor, el teclado y el mouse de la Mac. Conecta el dummy plug.
+
+## 5. Simulacro
+
+Hazlo desde el iPhone con datos, sin Wi-Fi.
+
+1. Reinicia la Mac con `sudo shutdown -r now`.
+2. Desconéctala de la corriente 10 segundos y vuelve a conectarla. La Mac arranca sola.
+3. Revisa que `ssh <nombre>` y `tailscale status` respondan.
+4. Revisa que Rex en el iPhone conecte y retome las sesiones de Claude en `~/Developer`.
+5. Revisa que la app de Claude muestre la sesión de la Mac en línea, y mándale un mensaje.
+6. Revisa que Screen Sharing conecte.
+
+Si Rex no abre después de reiniciar, agrégalo a mano en System Settings → General → Login Items.
+
+## Si no puedes entrar por SSH
+
+Conéctate con Screen Sharing y borra `/etc/ssh/sshd_config.d/200-solo-llaves.conf`. Las contraseñas de SSH vuelven a funcionar.
