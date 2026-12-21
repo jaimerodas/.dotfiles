@@ -100,33 +100,18 @@ Al final, abre Safari una vez, ciérralo y corre `~/Developer/dotfiles/setup cla
 
 ## 4. Conectarse desde la compu de diario
 
-En los comandos, `<nombre>` es el nombre de red de la Mac y `<usuario>` es su cuenta.
+En los comandos, `<nombre>` es el nombre de red de la Mac. Tailscale lo encuentra desde cualquier lado, y `<nombre>.local` funciona en la casa. No hace falta agregar la Mac a la configuración de ssh.
 
-1. Corre `ssh <usuario>@<nombre>.local`. Si dice "Permission denied (publickey)", tu llave no está en GitHub. Agrégala y corre setup en la Mac otra vez.
-2. Agrega la Mac a `~/.ssh/config.local`:
-
-    ```
-    Host <nombre>
-      HostName <nombre>
-      User <usuario>
-      ServerAliveInterval 30
-    ```
-
-3. Sube el archivo a 1Password, para que las otras máquinas lo reciban:
-
-    ```bash
-    op item edit ssh-hosts --vault Developer "notesPlain=$(cat ~/.ssh/config.local)"
-    ```
-
-4. En Rex, conéctate a `ssh://<nombre>`. En ese panel, corre `rex server tailscale pair` y escanea el QR con el iPhone.
-5. Deja entrar a la Mac a cada droplet:
+1. Corre `ssh <nombre>`. Si dice "Permission denied (publickey)", tu llave no está en GitHub. Agrégala y corre setup en la Mac otra vez.
+2. En Rex, conéctate a `ssh://<nombre>`. En ese panel, corre `rex server tailscale pair` y escanea el QR con el iPhone.
+3. Deja entrar a la Mac a cada droplet:
 
     ```bash
     ssh <nombre> cat .ssh/id_ed25519.pub | ssh <droplet> 'cat >> ~/.ssh/authorized_keys'
     ```
 
-6. Abre Screen Sharing y conéctate a `<nombre>`.
-7. Desconecta el monitor, el teclado y el mouse de la Mac. Conecta el dummy plug.
+4. Abre Screen Sharing y conéctate a `<nombre>`.
+5. Desconecta el monitor, el teclado y el mouse de la Mac. Conecta el dummy plug.
 
 ## 5. Simulacro
 
