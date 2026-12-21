@@ -88,13 +88,15 @@ Al final, abre Safari una vez, ciérralo y corre `~/Developer/dotfiles/setup cla
 ## 3. Terminar a mano
 
 1. Prende el inicio de sesión automático: System Settings → Users & Groups.
-2. Abre Tailscale, inicia sesión y acepta su VPN.
-3. En la consola de Tailscale, apaga el vencimiento de la llave de la Mac. Si no, la Mac sale de la tailnet en unos meses.
-4. Abre Postgres.app una vez.
-5. Abre Rex. En Settings → Server, inicia sesión en Tailscale y prende Serve over Tailscale.
-6. En un panel de Rex, corre `claude`. Copia el link de inicio de sesión con `c`, ábrelo en el navegador y aprueba.
-7. En Claude Code, abre `/config` y prende "Push when actions required".
-8. Si le preparaste un Apple ID, entra con él en Xcode → Settings → Accounts.
+2. Abre Tailscale desde la barra de menú y elige Log in. Si macOS lo pide, acepta la extensión de sistema y la VPN.
+3. Tailscale abre Safari con un link que empieza con `https://login.tailscale.com/a/`. Cópialo de la barra de direcciones.
+4. En la compu de diario, abre ese link y aprueba la Mac. El link sirve en cualquier navegador.
+5. En la consola de Tailscale, en Machines, elige Disable key expiry para la Mac. Si no, la Mac sale de la tailnet en unos meses.
+6. Abre Postgres.app una vez.
+7. Abre Rex. En Settings → Server, inicia sesión en Tailscale con el mismo truco del link, y prende Serve over Tailscale. Rex es otra máquina en la tailnet: apaga también su vencimiento.
+8. En un panel de Rex, corre `claude`. Copia el link de inicio de sesión con `c`, ábrelo en el navegador y aprueba.
+9. En Claude Code, abre `/config` y prende "Push when actions required".
+10. Si le preparaste un Apple ID, entra con él en Xcode → Settings → Accounts.
 
 ## 4. Conectarse desde la compu de diario
 
