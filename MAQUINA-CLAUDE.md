@@ -44,14 +44,16 @@ Si la Mac va a compilar apps de iOS, prepárale su propio Apple ID:
 
 1. Si la Mac ya se usó, bórrala: System Settings → General → Transfer or Reset → Erase All Content and Settings.
 2. Conecta el Ethernet y empieza Setup Assistant.
-3. Crea tu cuenta con una contraseña que no uses en ningún otro lado. El inicio de sesión automático la guarda casi sin protección.
-4. No prendas FileVault. El inicio de sesión automático lo necesita apagado.
-5. No entres a iCloud.
-6. Instala las actualizaciones de macOS.
-7. Prende Screen Sharing: System Settings → General → Sharing.
-8. En la App Store, entra con tu Apple ID principal: Store → Sign In. El Brewfile instala Xcode y TestFlight de ahí.
-9. Dale Full Disk Access a Terminal: System Settings → Privacy & Security → Full Disk Access.
-10. Cierra Terminal con ⌘Q y ábrela otra vez.
+3. Crea tu cuenta con el mismo nombre corto de la compu de diario. Así las rutas son iguales en las dos, y `ssh <nombre>` no necesita usuario.
+4. Usa una contraseña que no uses en ningún otro lado, y guárdala en 1Password. El inicio de sesión automático la guarda casi sin protección.
+5. Si pregunta si tu Apple Account puede restablecer la contraseña, di que no. Sin FileVault, Recovery la restablece igual.
+6. No prendas FileVault. El inicio de sesión automático lo necesita apagado.
+7. No entres a tu Apple Account ni a iCloud. Arriba en System Settings tiene que seguir diciendo "Sign in".
+8. Instala las actualizaciones de macOS.
+9. Prende Screen Sharing: System Settings → General → Sharing. Desde aquí puedes seguir desde la compu de diario, con la app Screen Sharing: la Mac aparece en Network, en el Finder. Así copias y pegas entre las dos.
+10. En la App Store, entra con tu Apple ID principal desde su menú: Store → Sign In. Solo entra a Media & Purchases. El Brewfile instala Xcode y TestFlight de ahí.
+11. Dale Full Disk Access a Terminal: System Settings → Privacy & Security → Full Disk Access.
+12. Cierra Terminal con ⌘Q y ábrela otra vez.
 
 ## 2. Correr setup
 
@@ -65,10 +67,10 @@ Las preguntas llegan en este orden:
 2. Homebrew pide tu contraseña y un enter.
 3. "¿Instalar las apps del Brewfile?": `y`.
 4. "¿Cómo se llama esta Mac?": por ejemplo `Hal 9000`. En la red queda `hal-9000`, y la llave de GitHub, Tailscale y Rex usan ese nombre.
-5. El token de 1Password.
+5. El token de 1Password. Cópialo en la compu de diario y pégalo con ⌘V en la ventana de Screen Sharing. La pregunta no muestra lo que pegas: da enter.
 6. "¿Dejar fish como shell por defecto?": `y`, y tu contraseña.
 7. "¿Configurar git?": `y`, tu nombre y tu correo.
-8. GitHub: da enter y aprueba el código en el navegador.
+8. GitHub: anota el código que muestra `gh` y da enter. Cierra el Safari que abre. En la compu de diario, abre https://github.com/login/device, escribe el código y aprueba.
 9. Tu contraseña, para la configuración de servidor.
 
 Entre preguntas, setup puede pedir tu contraseña otra vez para `sudo`.
