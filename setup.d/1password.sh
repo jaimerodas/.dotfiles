@@ -11,6 +11,11 @@ fi
 # solo yo puedo leer, y se exporta aquí para los pasos de setup que siguen.
 if [[ "$PROFILE" == claude ]]; then
 	TOKEN_FILE="$HOME/.config/fish/conf.d/op-token.fish"
+	# Si setup no corre desde fish, el token no está en el entorno
+	if [[ -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" && -f "$TOKEN_FILE" ]]; then
+		OP_SERVICE_ACCOUNT_TOKEN="$(awk '{ print $4 }' "$TOKEN_FILE")"
+		export OP_SERVICE_ACCOUNT_TOKEN
+	fi
 	if [[ ! -f "$TOKEN_FILE" ]]; then
 		read -rsp "Token de la cuenta de servicio de 1Password (enter para después): " OP_SERVICE_ACCOUNT_TOKEN
 		echo

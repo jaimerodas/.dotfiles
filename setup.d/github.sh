@@ -44,7 +44,8 @@ elif gh ssh-key add "$KEY.pub" --title "$KEY_TITLE" --type authentication \
 	git config --file "$HOME/.gitconfig" commit.gpgsign true
 	bold "GitHub ya conoce la llave: entra y firma commits"
 	echo "Para que entre a un droplet, corre esto desde la compu de diario:"
-	echo "  ssh HOST 'cat >> ~/.ssh/authorized_keys' <<< '$(cat "$KEY.pub")'"
+	# Sin <<<: la compu de diario corre fish
+	echo "  echo '$(cat "$KEY.pub")' | ssh HOST 'cat >> ~/.ssh/authorized_keys'"
 else
 	warn "No pude registrar la llave en GitHub. Corre esto y luego setup otra vez:"
 	warn "  gh auth refresh -s admin:public_key,admin:ssh_signing_key"

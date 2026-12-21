@@ -55,13 +55,15 @@ run_steps() {
 }
 
 # --- Primero, todo lo que me necesita ---
-# 1Password abre la puerta a los secretos que piden los demás pasos.
+# El nombre va antes que todo: la llave de GitHub lo lleva, y Tailscale y Rex
+# lo toman cuando inician sesión. 1Password abre la puerta a los secretos que
+# piden los demás pasos.
 sep
 install_apps=false
 if ask "¿Instalar las apps del Brewfile?"; then install_apps=true; fi
 # xcode va dos veces: aquí por si Xcode ya está, y después del Brewfile, que es
 # quien lo instala. Sin su licencia no corren brew, git ni el compilador.
-run_steps 1password fish git github xcode
+run_steps name 1password fish git github xcode server
 
 # --- Después, lo largo, que corre solo ---
 # Brewfile es para todas las máquinas; Brewfile.main, las apps de la de diario.
@@ -75,7 +77,7 @@ if $install_apps; then
 			|| warn "Algo del Brewfile.main no se instaló. Revisa arriba y corre setup otra vez."
 	fi
 fi
-run_steps links ssh mise claude files wallpapers dock macos
+run_steps links ssh mise claude rex files wallpapers dock macos
 
 sep
 bold "Listo. Lo que queda a mano está en el README."

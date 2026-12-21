@@ -10,9 +10,17 @@ SETTINGS="$HOME/.claude/settings.json"
 # no tiene el suyo, y de ahí en adelante cada compu lleva el suyo. No es un
 # enlace porque Claude Code escribe ahí cosas de cada proyecto, y este repo
 # es público. Va antes de instalar Claude Code, por si la instalación crea uno.
+#
+# Las de Claude pasan horas solas: van una semana atrás, en la versión estable,
+# y cada sesión aparece en la app de Claude, que avisa cuando pide permiso.
+# Esas llaves solo cuentan en ~/.claude/settings.json.
 if [[ ! -e "$SETTINGS" ]]; then
 	mkdir -p "$HOME/.claude"
-	cp "$DOTFILES/claude/settings.json" "$SETTINGS"
+	filter=.
+	if [[ "$PROFILE" == claude ]]; then
+		filter='. + {autoUpdatesChannel: "stable", remoteControlAtStartup: true}'
+	fi
+	jq "$filter" "$DOTFILES/claude/settings.json" > "$SETTINGS"
 	bold "Preferencias de Claude copiadas"
 fi
 

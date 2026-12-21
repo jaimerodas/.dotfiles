@@ -14,3 +14,4 @@ Después queda a mano:
 - Abrir Postgres.app una vez.
 - En `main`, instalar Downright.
 - En `claude`, tener antes el token de una cuenta de servicio de 1Password, y al final correr desde la de diario el comando que setup imprime para los droplets.
+- En `claude`, antes de setup, entrar a la App Store: el Brewfile instala Xcode de ahí. Al final, prender Screen Sharing en System Settings → General → Sharing. Después, prender el inicio de sesión automático en System Settings → Users & Groups, con FileVault apagado.
