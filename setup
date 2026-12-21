@@ -80,4 +80,5 @@ fi
 run_steps links ssh mise claude rex files wallpapers dock macos
 
 sep
-bold "Listo. Lo que queda a mano está en el README."
+if [[ "$PROFILE" == claude ]]; then guide=MAQUINA-CLAUDE.md; else guide=README.md; fi
+bold "Listo. Lo que queda a mano está en $guide."
