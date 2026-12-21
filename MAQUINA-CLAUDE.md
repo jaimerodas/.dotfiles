@@ -24,7 +24,6 @@ Ten listo este equipo:
 
 - Un cable Ethernet al router.
 - Un dummy plug HDMI, o la app [BetterDisplay](https://github.com/waydabber/BetterDisplay). Sin pantalla, macOS usa una pantalla virtual lenta, y Screen Sharing se ve mal.
-- Una reserva DHCP en el router para la MAC de Ethernet de la Mac, para que su IP no cambie.
 - Un monitor, un teclado y un mouse, para los pasos 1 a 3.
 
 Y estas cuentas:
