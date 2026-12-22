@@ -91,7 +91,7 @@ Al final, abre Safari una vez, ciérralo y corre `~/Developer/dotfiles/setup cla
 3. Tailscale abre Safari con un link que empieza con `https://login.tailscale.com/a/`. Cópialo de la barra de direcciones.
 4. En la compu de diario, abre ese link y aprueba la Mac. El link sirve en cualquier navegador.
 5. En la consola de Tailscale, en Machines, elige Disable key expiry para la Mac. Si no, la Mac sale de la tailnet en unos meses.
-6. Abre Postgres.app una vez.
+6. Abre Postgres.app y OrbStack una vez. OrbStack instala el comando `docker`, que kamal necesita.
 7. Abre Rex. En Settings → Server, inicia sesión en Tailscale con el mismo truco del link, y prende Serve over Tailscale. Rex es otra máquina en la tailnet: apaga también su vencimiento.
 8. En un panel de Rex, corre `claude`. Copia el link de inicio de sesión con `c`, ábrelo en el navegador y aprueba.
 9. En Claude Code, abre `/config` y prende "Push when actions required".
