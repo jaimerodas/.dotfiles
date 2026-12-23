@@ -1,0 +1,14 @@
+#!/bin/bash
+# Pone esta compu al día con el repo de dotfiles: baja lo nuevo y corre
+# `setup --update`, que actualiza las apps de los Brewfiles y los lenguajes, y
+# pregunta antes de cambiar una preferencia que no esté como dice el repo.
+#
+#   update-dotfiles               con el perfil que guardó setup
+#   update-dotfiles main|claude   la primera vez, si setup no lo ha guardado
+set -euo pipefail
+
+# Desde el symlink de ~/.local/bin hasta el repo
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."
+# Sin rebase, que git/config prende y que no corre si hay cambios sin commit
+git pull --ff-only --no-rebase
+exec ./setup --update "$@"

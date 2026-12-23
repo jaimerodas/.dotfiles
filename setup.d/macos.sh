@@ -2,7 +2,8 @@
 # Preferencias de macOS: solo las que cambio de como vienen.
 #
 # Cada renglón es: dominio, llave, tipo, valor. Los bool van como 1 o 0, que
-# es como los imprime `defaults read`.# Esquinas: 2=Mission Control, 3=ventanas de la app, 4=escritorio, 13=bloquear
+# es como los imprime `defaults read`.
+# Esquinas: 2=Mission Control, 3=ventanas de la app, 4=escritorio, 13=bloquear
 PREFS="
 com.apple.dock wvous-tl-corner int 2
 com.apple.dock wvous-tl-modifier int 0
@@ -26,6 +27,7 @@ com.apple.Safari HomePage string https://start.pati.to/
 com.apple.Safari NewWindowBehavior int 0
 com.apple.Safari NewTabBehavior int 0
 com.apple.Safari IncludeDevelopMenu bool 1
+com.apple.Safari.SandboxBroker ShowDevelopMenu bool 1
 com.apple.Safari WebKitDeveloperExtrasEnabledPreferenceKey bool 1
 com.apple.Safari WebKitPreferences.developerExtrasEnabled bool 1
 com.apple.Safari ShowOverlayStatusBar bool 1
@@ -47,11 +49,13 @@ safari_skipped=false
 changed=false
 while read -r domain key type value; do
 	if [[ -z "$domain" ]]; then continue; fi
-	if [[ "$(defaults read "$domain" "$key" 2>/dev/null)" == "$value" ]]; then continue; fi
+	current="$(defaults read "$domain" "$key" 2>/dev/null || true)"
+	if [[ "$current" == "$value" ]]; then continue; fi
 	if [[ "$domain" == com.apple.Safari ]] && ! $safari_ready; then
 		safari_skipped=true
 		continue
 	fi
+	if ! wanted "$domain $key: ${current:-sin valor} → $value"; then continue; fi
 	# `defaults write -bool` solo acepta true o false
 	if [[ "$type" == bool ]]; then
 		if [[ "$value" == 1 ]]; then value=true; else value=false; fi
@@ -69,11 +73,11 @@ while read -r domain key type value; do
 done <<< "$PREFS"
 
 if $safari_skipped; then
-	warn "Faltan las preferencias de Safari. Piden Safari cerrado, que ya haya abierto una vez, y Full Disk Access para esta terminal."
+	warn "Faltan las preferencias de Safari. Piden Safari cerrado, que ya haya abierto una vez, y Full Disk Access para esta terminal." >&2
 fi
 if $changed; then
 	killall Dock Finder SystemUIServer || true
 	bold "Preferencias de macOS aplicadas. Algunas piden cerrar sesión."
 else
-	warn "Las preferencias de macOS ya están"
+	warn "Las preferencias de macOS se quedan como están"
 fi

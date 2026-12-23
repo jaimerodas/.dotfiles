@@ -1,12 +1,15 @@
 #!/bin/bash
 # El Dock de la compu de diario: estas apps y carpetas, en este orden.
 # La lista manda: lo que acomodes a mano en el Dock vuelve a su lugar la
-# próxima vez que corra setup. Una app que no está instalada se salta.
+# próxima vez que corra setup; update-dotfiles pregunta antes. Una app que no
+# está instalada se salta.
 
 if [[ "$PROFILE" != main ]]; then return 0; fi
 
-case "$(/usr/bin/python3 - <<'PYTHON'
-import os, plistlib, subprocess
+# dock check dice "same" o qué cambiaría; dock apply lo cambia y dice "changed"
+dock() {
+	/usr/bin/python3 - "$1" <<'PYTHON'
+import os, plistlib, subprocess, sys
 from urllib.parse import quote, unquote
 
 APPS = """
@@ -34,7 +37,8 @@ def tile(path, kind, **options):
 
 
 def names(tiles):
-    urls = (t["tile-data"]["file-data"]["_CFURLString"] for t in tiles)
+    # Un separador o un enlace web no trae file-data
+    urls = (t["tile-data"].get("file-data", {}).get("_CFURLString", t["tile-type"]) for t in tiles)
     return [os.path.basename(unquote(u).rstrip("/")) for u in urls]
 
 
@@ -46,9 +50,16 @@ try:
     folders = [tile(os.path.expanduser(p), "directory-tile",
                     arrangement=order, showas=view, displayas=1)
                for p, order, view in FOLDERS if os.path.isdir(os.path.expanduser(p))]
-    if (names(dock.get("persistent-apps", [])) == names(apps)
-            and names(dock.get("persistent-others", [])) == names(folders)):
+    now = [names(dock.get("persistent-apps", [])), names(dock.get("persistent-others", []))]
+    new = [names(apps), names(folders)]
+    if now == new:
         print("same")
+    elif sys.argv[1] == "check":
+        missing = [n.removesuffix(".app") for n in sum(new, []) if n not in sum(now, [])]
+        extra = [n.removesuffix(".app") for n in sum(now, []) if n not in sum(new, [])]
+        changes = [f"{verb} {', '.join(items)}"
+                   for verb, items in (("agrega", missing), ("quita", extra)) if items]
+        print("Dock: " + ("; ".join(changes) or "otro orden"))
     else:
         dock["persistent-apps"], dock["persistent-others"] = apps, folders
         subprocess.run(["defaults", "import", "com.apple.dock", "-"],
@@ -57,11 +68,18 @@ try:
 except Exception:
     pass
 PYTHON
-)" in
-	changed)
+}
+
+changes="$(dock check || true)"
+if [[ "$changes" == same ]]; then
+	warn "El Dock ya está acomodado"
+elif [[ -z "$changes" ]]; then
+	warn "No pude leer el Dock" >&2
+elif wanted "$changes"; then
+	if [[ "$(dock apply)" == changed ]]; then
 		killall Dock
 		bold "Dock acomodado"
-		;;
-	same) warn "El Dock ya está acomodado" ;;
-	*) warn "No pude acomodar el Dock" ;;
-esac
+	else
+		warn "No pude acomodar el Dock" >&2
+	fi
+fi

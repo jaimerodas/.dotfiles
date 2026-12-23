@@ -3,14 +3,31 @@
 #
 #   ./setup main     mi compu de diario
 #   ./setup claude   una máquina dedicada a Claude
+#   ./setup --update [main|claude]   la pone al día; la llama update-dotfiles
+#
+# Con --update no pregunta si instala las apps, sube de versión los lenguajes,
+# y antes de cambiar una preferencia de macOS, el Dock o el fondo, pregunta.
 set -e
 
 DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROFILE_FILE="$HOME/.config/dotfiles/profile" # el perfil de esta compu, para --update
+UPDATE=false
+if [[ "${1:-}" == --update ]]; then
+	UPDATE=true
+	shift
+	if [[ $# -eq 0 && ! -f "$PROFILE_FILE" ]]; then
+		echo "No sé qué perfil lleva esta compu. Dímelo esta vez: update-dotfiles main|claude" >&2
+		exit 1
+	fi
+fi
 PROFILE="${1:-}"
+if $UPDATE && [[ -z "$PROFILE" ]]; then PROFILE="$(cat "$PROFILE_FILE")"; fi
 case "$PROFILE" in
 	main | claude) ;;
-	*) echo "Uso: $0 main|claude" >&2; exit 1 ;;
+	*) echo "Uso: $0 [--update] main|claude" >&2; exit 1 ;;
 esac
+mkdir -p "$(dirname "$PROFILE_FILE")"
+echo "$PROFILE" > "$PROFILE_FILE"
 
 bold() { tput bold; echo "$1"; tput sgr0; }
 warn() { tput setaf 3; echo "$1"; tput sgr0; }
@@ -39,6 +56,19 @@ link() {
 	echo "Enlazado $dst"
 }
 
+# wanted TEXTO: ¿hago este cambio? Los pasos de $PREFERENCES la llaman antes
+# de cambiar algo. setup siempre dice que sí. Con --update, la primera vuelta
+# (list) solo junta lo que es distinto, y la segunda (apply) dice que sí a lo
+# que escogí.
+CHOOSING=no
+wanted() {
+	case $CHOOSING in
+		no) return 0 ;;
+		list) DIFFERENCES+=("$1"); return 1 ;;
+		apply) grep -qxF -- "$1" <<< "$CHOSEN" ;;
+	esac
+}
+
 # --- Homebrew ---
 if [[ ! -x /opt/homebrew/bin/brew ]]; then
 	bold "Instalando Homebrew..."
@@ -54,16 +84,41 @@ run_steps() {
 	done
 }
 
+# Los pasos que cambian cosas que también se cambian a mano
+PREFERENCES=(wallpapers dock macos)
+
+choose_preferences() {
+	CHOOSING=list
+	DIFFERENCES=()
+	run_steps "${PREFERENCES[@]}" >/dev/null # las fallas salen por stderr
+	sep
+	if [[ ${#DIFFERENCES[@]} -eq 0 ]]; then
+		warn "Las preferencias ya están como dice el repo"
+		return 0
+	fi
+	# Ctrl-c detiene todo. Con esc no se cambia nada, y sigue lo demás.
+	CHOSEN="$(gum choose --no-limit --height 20 \
+		--header "Esto no está como dice el repo. Marca con x lo que quieras cambiar; lo demás se queda como está." \
+		"${DIFFERENCES[@]}")" || { if [[ $? -eq 130 ]]; then exit 130; fi; CHOSEN=""; }
+	if [[ -z "$CHOSEN" ]]; then
+		warn "Las preferencias se quedan como están"
+		return 0
+	fi
+	CHOOSING=apply
+	run_steps "${PREFERENCES[@]}"
+}
+
 # --- Primero, todo lo que me necesita ---
 # El nombre va antes que todo: la llave de GitHub lo lleva, y Tailscale y Rex
 # lo toman cuando inician sesión. 1Password abre la puerta a los secretos que
 # piden los demás pasos.
 sep
 install_apps=false
-if ask "¿Instalar las apps del Brewfile?"; then install_apps=true; fi
+if $UPDATE || ask "¿Instalar las apps del Brewfile?"; then install_apps=true; fi
 # xcode va dos veces: aquí por si Xcode ya está, y después del Brewfile, que es
 # quien lo instala. Sin su licencia no corren brew, git ni el compilador.
 run_steps name 1password fish git github xcode server
+if $UPDATE; then choose_preferences; fi
 
 # --- Después, lo largo, que corre solo ---
 # Brewfile es para todas las máquinas; Brewfile.main, las apps de la de diario.
@@ -77,7 +132,19 @@ if $install_apps; then
 			|| warn "Algo del Brewfile.main no se instaló. Revisa arriba y corre setup otra vez."
 	fi
 fi
-run_steps links ssh mise claude rex files wallpapers dock macos
+run_steps links ssh mise claude rex files
+
+if $UPDATE; then
+	# mise.sh solo instala lo que falta. Las versiones viejas que todavía usa
+	# un proyecto se quedan. Desde $HOME, para no tocar lo de ningún proyecto.
+	sep
+	(cd "$HOME" && mise upgrade) || warn "mise no actualizó todo. Revisa arriba."
+	sep
+	bold "Listo, esta compu está al día."
+	exit
+fi
+
+run_steps "${PREFERENCES[@]}"
 
 sep
 if [[ "$PROFILE" == claude ]]; then guide=MAQUINA-CLAUDE.md; else guide=README.md; fi

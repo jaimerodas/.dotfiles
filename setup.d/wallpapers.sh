@@ -7,8 +7,9 @@ WALLPAPERS="$HOME/Pictures/Wallpapers"
 # macOS no tiene un comando para esto: se edita el archivo donde guarda los
 # wallpapers, que no está documentado. Probado en macOS 27.2. Si un macOS
 # nuevo lo cambia, este paso avisa y la carpeta se escoge a mano en Ajustes.
-if [[ -n "$(ls "$WALLPAPERS" 2>/dev/null)" ]]; then
-	case "$(/usr/bin/python3 - "$WALLPAPERS" <<'PYTHON'
+# wallpapers check dice "changed" si hace falta cambiar algo; apply lo cambia
+wallpapers() {
+	/usr/bin/python3 - "$WALLPAPERS" "$1" <<'PYTHON'
 import pathlib, plistlib, sys
 
 folder = pathlib.Path(sys.argv[1]).as_uri() + "/"
@@ -45,22 +46,31 @@ def point(node):
 try:
     store = plistlib.loads(index.read_bytes())
     if point(store):
-        index.write_bytes(plistlib.dumps(store, fmt=binary))
+        if sys.argv[2] == "apply":
+            index.write_bytes(plistlib.dumps(store, fmt=binary))
         print("changed")
     else:
         print("same")
 except Exception:
     print("failed")
 PYTHON
-	)" in
-		changed)
-			killall WallpaperAgent 2>/dev/null || true
-			bold "El escritorio ya rota los wallpapers de $WALLPAPERS"
-			;;
-		same) warn "El escritorio ya usa los wallpapers" ;;
-		# Vacío también es falla: python3 no corre sin la licencia de Xcode
-		*)
-			warn "No pude apuntar el escritorio a $WALLPAPERS. Escoge la carpeta a mano en Ajustes → Fondo de pantalla."
-			;;
-	esac
+}
+
+if [[ -z "$(ls "$WALLPAPERS" 2>/dev/null)" ]]; then return 0; fi
+
+result="$(wallpapers check || true)"
+if [[ "$result" == changed ]]; then
+	if ! wanted "Fondo de pantalla: rotar las fotos de ~/Pictures/Wallpapers"; then return 0; fi
+	result="$(wallpapers apply || true)"
 fi
+case "$result" in
+	changed)
+		killall WallpaperAgent 2>/dev/null || true
+		bold "El escritorio ya rota los wallpapers de $WALLPAPERS"
+		;;
+	same) warn "El escritorio ya usa los wallpapers" ;;
+	# Vacío también es falla: python3 no corre sin la licencia de Xcode
+	*)
+		warn "No pude apuntar el escritorio a $WALLPAPERS. Escoge la carpeta a mano en Ajustes → Fondo de pantalla." >&2
+		;;
+esac
