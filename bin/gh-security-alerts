@@ -1,6 +1,6 @@
 #!/bin/bash
 # Counts the open security alerts in my GitHub repos. Read-only.
-# Needs gh, logged in. See usage() for the options.
+# Needs jq, and gh logged in. See usage() for the options.
 set -euo pipefail
 
 usage() {
@@ -13,23 +13,28 @@ Usage: gh-security-alerts [options] [owner/repo ...]
   --all      include repos with no open alerts
   --errors   list what could not be read, and why
   --off      list the repos where Dependabot alerts are off
-  --plain    no color, animation or symbols (automatic when piped or with NO_COLOR)
+  --plain    only the table, with no color or symbols (automatic when piped)
+  --json     every repo checked, as a JSON array
   -h, --help show this help
 
 In the table, "off" (or "·") means that the feature is off or has never run,
-and "?" means that it could not be read.
+and "?" means that it could not be read. In the JSON both are null, and
+"errors" has the reason for each one that could not be read.
+
+NO_COLOR turns off color, animation and symbols, and keeps the counts.
 EOF
 }
 
 die() { echo "gh-security-alerts: $1" >&2; exit 2; }
 
-all=0 errors=0 off=0 plain=0 repos=()
+all=0 errors=0 off=0 plain=0 json=0 repos=()
 for arg in "$@"; do
 	case $arg in
 		--all) all=1 ;;
 		--errors) errors=1 ;;
 		--off) off=1 ;;
 		--plain) plain=1 ;;
+		--json) json=1 ;;
 		-h | --help) usage; exit ;;
 		-*) die "unknown option $arg (try --help)" ;;
 		*/*) repos+=("$arg") ;;
@@ -37,10 +42,10 @@ for arg in "$@"; do
 	esac
 done
 
-if [[ ! -t 1 || -n ${NO_COLOR:-} || ${TERM:-dumb} == dumb ]]; then plain=1; fi
+if [[ ! -t 1 ]]; then plain=1; fi
 
 bold='' dim='' red='' yellow='' green='' magenta='' cyan='' reset='' off_mark=off animate=0
-if ((!plain)); then
+if ((!plain)) && [[ -z ${NO_COLOR:-} && ${TERM:-dumb} != dumb ]]; then
 	bold=$'\033[1m' dim=$'\033[2m' red=$'\033[31m' yellow=$'\033[33m' green=$'\033[32m'
 	magenta=$'\033[35m' cyan=$'\033[36m' reset=$'\033[0m' off_mark='·'
 	if [[ -t 2 ]]; then animate=1; fi
@@ -114,13 +119,29 @@ pid=''
 
 # --- Show it -------------------------------------------------------------------
 
+if ((json)); then
+	jq -n --rawfile results "$tmp/results" --rawfile errors "$tmp/errors" '
+		def rows: split("\n") | map(select(. != "") | split("\t"));
+		def number: tonumber? // null;
+		($errors | rows) as $errors
+		| [$results | rows[] | . as [$repo, $d, $c, $s] | {
+			repo: $repo,
+			total: ([$d, $c, $s] | map(number // 0) | add),
+			dependabot: ($d | number),
+			code_scanning: ($c | number),
+			secret_scanning: ($s | number),
+			errors: ([$errors[] | select(.[0] == $repo) | {(.[1] | gsub("-"; "_")): .[2]}] | add // {})
+		}] | sort_by(-.total, .repo)'
+	exit
+fi
+
 # "off" and "?" count as 0 in the total.
 awk -F'\t' -v all="$all" '
 	{ total = $2 + $3 + $4
 	  if (total || all) printf "%d\t%s\t%s\t%s\t%s\n", total, $2, $3, $4, $1 }
 ' "$tmp/results" | sort -t$'\t' -k1,1nr -k5,5 |
 	awk -F'\t' -v bold="$bold" -v dim="$dim" -v red="$red" -v yellow="$yellow" \
-		-v magenta="$magenta" -v reset="$reset" -v off_mark="$off_mark" '
+		-v magenta="$magenta" -v reset="$reset" -v off_mark="$off_mark" -v plain="$plain" '
 		# Pads before it adds color. Some awks count bytes, so "·" is padded as "x".
 		function cell(value, width, color,   text) {
 			text = value == "off" ? off_mark : value
@@ -130,18 +151,20 @@ awk -F'\t' -v all="$all" '
 		}
 		NR == 1 { print bold "TOTAL  DEPENDABOT  CODE  SECRETS  REPO" reset }
 		{ print cell($1, 5, bold ($1 >= 10 ? red : yellow)) cell($2, 12) cell($3, 6) cell($4, 9) "  " $5 }
-		END { if (NR) print "" }'
+		END { if (NR && !plain) print "" }'
 
-awk -F'\t' -v errors="$errors" -v off="$off" -v bold="$bold" -v dim="$dim" \
-	-v green="$green" -v reset="$reset" '
-	{ if ($2 + $3 + $4) hit++
-	  if ($2 == "off") disabled++
-	  if ($2 == "?" || $3 == "?" || $4 == "?") unread++ }
-	END {
-		printf "%s%3d%s of %d repos with open alerts\n", (hit || unread ? bold : bold green), hit, reset, NR
-		if (unread) printf "%s%3d%s not fully read%s\n", bold, unread, reset, errors ? "" : dim "        --errors" reset
-		if (disabled) printf "%s%3d%s with Dependabot off%s\n", bold, disabled, reset, off ? "" : dim "   --off" reset
-	}' "$tmp/results"
+if ((!plain)); then
+	awk -F'\t' -v errors="$errors" -v off="$off" -v bold="$bold" -v dim="$dim" \
+		-v green="$green" -v reset="$reset" '
+		{ if ($2 + $3 + $4) hit++
+		  if ($2 == "off") disabled++
+		  if ($2 == "?" || $3 == "?" || $4 == "?") unread++ }
+		END {
+			printf "%s%3d%s of %d repos with open alerts\n", (hit || unread ? bold : bold green), hit, reset, NR
+			if (unread) printf "%s%3d%s not fully read%s\n", bold, unread, reset, errors ? "" : dim "        --errors" reset
+			if (disabled) printf "%s%3d%s with Dependabot off%s\n", bold, disabled, reset, off ? "" : dim "   --off" reset
+		}' "$tmp/results"
+fi
 
 if ((errors)) && [[ -s $tmp/errors ]]; then
 	printf '\n%sNot fully read%s\n' "$bold" "$reset"
