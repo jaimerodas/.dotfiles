@@ -53,8 +53,9 @@ fi
 if [[ -t 3 ]]; then erase=$'\r\033[K'; fi
 
 # Cada sección es un renglón: ✓ si no hubo nada que hacer. El
-# primer detalle lo vuelve título, y los detalles van debajo. Sin animación:
-# brew puede detenerse a pedir la contraseña, y la taparía.
+# primer detalle lo vuelve título, y los detalles van debajo. Sin animación,
+# salvo las descargas (downloads): brew puede detenerse a pedir la contraseña,
+# y la taparía.
 SECTION=""
 NEEDS_ME=0
 WARNED=""
@@ -73,7 +74,7 @@ heading() { # símbolo
 	SECTION=""
 }
 end_section() { heading "${green}✓$reset"; }
-detail() { printf '      %s %s\n' "$1" "$2" >&3; } # símbolo, texto
+detail() { printf '%s      %s %s\n' "$erase" "$1" "$2" >&3; } # símbolo, texto
 
 ok() { echo "ok: $1" >> "$LOG"; }
 bold() {
@@ -190,10 +191,52 @@ choose_preferences() {
 	if [[ $kept -gt 0 ]]; then detail "${dim}·$reset" "${dim}Left as they are: $kept$reset"; fi
 }
 
+# Mientras corre brew, un renglón temporal con lo que está bajando: brew no
+# enseña su avance si no escribe directo en una terminal. Solo dibuja si un
+# archivo creció, y no toca nada si sudo está pidiendo la contraseña.
+downloads() {
+	local dir before now line shown=false
+	dir="$(brew --cache)/downloads"
+	now="$(stat -f '%z %N' "$dir"/*.incomplete 2>/dev/null || true)"
+	while sleep 2 && kill -0 $$ 2>/dev/null; do
+		before="$now"
+		now="$(stat -f '%z %N' "$dir"/*.incomplete 2>/dev/null || true)"
+		line="$(downloading "$before" "$now")"
+		if pgrep -qx sudo; then continue; fi
+		if [[ -n "$line" ]]; then
+			line="${line:0:$(($(tput cols 2>&3) - 9))}" # si se parte en dos, no se borra bien
+			printf '%s      %s↓%s %s' "$erase" "$cyan" "$reset" "$line" >&3
+			shown=true
+		elif $shown; then
+			printf '%s' "$erase" >&3
+			shown=false
+		fi
+	done
+}
+# Lo que creció entre dos listas de `stat`, tomadas con 2 segundos de diferencia
+downloading() {
+	printf '%s\n--\n%s\n' "$1" "$2" | awk '
+		$0 == "--" { later = 1; next }
+		{ size = $1; path = $0; sub(/^[0-9]+ /, "", path) }
+		!later { before[path] = size; next }
+		size > before[path] + 0 {
+			grown += size - before[path]
+			name = path
+			sub(/.*\//, "", name)
+			sub(/^[0-9a-f]+--/, "", name)
+			sub(/\.incomplete$/, "", name)
+			sub(/[-_ ]+v?[0-9].*/, "", name)
+			sub(/\.(zip|dmg|pkg|tar.*|tgz)$/, "", name)
+			list = list (list ? ", " : "") sprintf("%s %d MB", name, size / 1000000)
+		}
+		END { if (grown) printf "%s · %d KB/s\n", list, grown / 2000 }'
+}
+
 # Instala y actualiza lo que dice un Brewfile, y enseña lo que cambia conforme
 # pasa.
 bundle() {
-	local line name status=1
+	local line name status=1 progress=""
+	if [[ -t 3 ]]; then downloads & progress=$!; fi
 	while IFS= read -r line; do
 		name="${line#* }"
 		case "$line" in
@@ -203,6 +246,11 @@ bundle() {
 			exit:*) status="${line#exit:}" ;;
 		esac
 	done < <(brew bundle install --file="$1" 2>&1 | tee -a "$LOG"; echo "exit:${PIPESTATUS[0]}")
+	if [[ -n "$progress" ]]; then
+		{ kill "$progress"; wait "$progress"; } 2>/dev/null || true
+		printf '%s' "$erase" >&3
+		running
+	fi
 	return "$status"
 }
 # De `brew outdated`, que dice: git (2.56.1) < 2.98.0
