@@ -58,7 +58,7 @@ shown() { # tipo, valor
 	esac
 }
 
-changed=false
+changed=0
 while read -r domain key type value name; do
 	if [[ -z "$domain" ]]; then continue; fi
 	current="$(defaults read "$domain" "$key" 2>/dev/null || true)"
@@ -74,8 +74,9 @@ while read -r domain key type value name; do
 		if [[ "$value" == 1 ]]; then value=true; else value=false; fi
 	fi
 	if defaults write "$domain" "$key" "-$type" "$value"; then
-		bold "$change"
-		changed=true
+		# En una compu nueva son casi todas: solo se dice cuántas
+		if [[ $CHOOSING == no ]]; then echo "$change"; else bold "$change"; fi
+		changed=$((changed + 1))
 	elif [[ "$domain" == com.apple.Safari ]]; then
 		# Una falla basta: las demás de Safari fallarían igual
 		safari_blocked="I could not write Safari's settings. Give this terminal Full Disk Access and run this again."
@@ -86,9 +87,10 @@ while read -r domain key type value name; do
 done <<< "$PREFS"
 
 if $safari_skipped; then warn "$safari_blocked"; fi
-if $changed; then
+if [[ $changed -gt 0 ]]; then
 	killall Dock Finder SystemUIServer || true
-	bold "Some macOS preferences take effect after you log out"
+	if [[ $CHOOSING == no ]]; then bold "macOS settings applied: $changed"; fi
+	bold "Some of them take effect after you log out"
 elif ! $safari_skipped; then
 	ok "The macOS preferences are already set"
 fi

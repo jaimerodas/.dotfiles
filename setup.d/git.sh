@@ -14,8 +14,13 @@ fi
 
 if ! ask "Configure git?"; then return 0; fi
 
-read -rp "Name: " git_name
-read -rp "Email: " git_email
+git_name="$(input "Your name, for commits")"
+git_email="$(input "Your email, for commits")"
+# Un valor vacío contaría como ya configurado la próxima vez
+if [[ -z "$git_name" || -z "$git_email" ]]; then
+	warn "Git still needs your name and email. Run setup again."
+	return 0
+fi
 git config --file "$LOCAL_GITCONFIG" user.name "$git_name"
 git config --file "$LOCAL_GITCONFIG" user.email "$git_email"
 
@@ -25,7 +30,7 @@ git config --file "$LOCAL_GITCONFIG" user.email "$git_email"
 if [[ "$PROFILE" == main ]]; then
 	signing_key="$(op read "op://Private/mxpg6jq54t5q7w7bpbhudxvnxy/public key" || true)"
 	if [[ -z "$signing_key" ]]; then
-		read -rp "I could not read the signing key from 1Password. Paste it (enter to not sign): " signing_key
+		signing_key="$(input "I could not read the signing key from 1Password. Paste it, or press enter to not sign.")"
 	fi
 	if [[ -n "$signing_key" ]]; then
 		git config --file "$LOCAL_GITCONFIG" user.signingkey "$signing_key"

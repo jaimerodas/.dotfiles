@@ -7,7 +7,7 @@ if [[ ! -x "$xcodebuild" ]]; then
 	ok "Xcode is not installed"
 	return 0
 fi
-if "$xcodebuild" -checkFirstLaunchStatus && "$xcodebuild" -license check; then
+if quietly "$xcodebuild" -checkFirstLaunchStatus && quietly "$xcodebuild" -license check; then
 	ok "Xcode is ready"
 	return 0
 fi
@@ -15,5 +15,5 @@ fi
 bold "Xcode needs its license accepted. That takes your password."
 # `-license accept` es el comando que pide Xcode; `-runFirstLaunch` instala
 # además los componentes que pediría al abrirlo por primera vez.
-{ sudo "$xcodebuild" -license accept && sudo "$xcodebuild" -runFirstLaunch; } \
+{ quietly sudo "$xcodebuild" -license accept && quietly sudo "$xcodebuild" -runFirstLaunch; } \
 	|| warn "I could not prepare Xcode. Run: sudo xcodebuild -license accept"

@@ -5,14 +5,16 @@
 #   ./setup claude   una máquina dedicada a Claude
 #   ./setup --update [main|claude]   la pone al día; la llama update-dotfiles
 #
-# Con --update no pregunta si instala las apps, sube de versión los lenguajes,
-# y antes de cambiar una preferencia de macOS, el Dock o el fondo, pregunta.
+# Con --update no pregunta si instala las apps, y sube de versión los lenguajes.
+# En una compu ya configurada, antes de cambiar una preferencia de macOS, el
+# Dock o el fondo, enseña qué es distinto y deja escoger.
+#
 # Solo enseña lo que cambió o me necesita; lo demás va a $LOG.
 set -e
 
 DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE_FILE="$HOME/.config/dotfiles/profile" # el perfil de esta compu, para --update
-LOG="$HOME/Library/Logs/update-dotfiles.log"
+LOG="$HOME/Library/Logs/dotfiles.log"
 UPDATE=false
 if [[ "${1:-}" == --update ]]; then
 	UPDATE=true
@@ -30,11 +32,18 @@ case "$PROFILE" in
 esac
 mkdir -p "$(dirname "$PROFILE_FILE")"
 echo "$PROFILE" > "$PROFILE_FILE"
+mkdir -p "$(dirname "$LOG")"
+date > "$LOG"
+
+# links.sh ya corrió alguna vez: lo que esté distinto pude cambiarlo a mano
+CONFIGURED=$UPDATE
+if [[ -L "$HOME/.config/git/config" ]]; then CONFIGURED=true; fi
 
 # --- Lo que se ve en la terminal ---
 # Los pasos hablan con estas: ok (ya estaba bien), bold (cambié algo), warn
-# (me necesita) y failed (falló un comando). Escriben en el fd 3, la terminal,
-# para que --update pueda mandar todo lo demás al log.
+# (me necesita) y failed (falló un comando). Con note dan instrucciones, y con
+# ask e input preguntan. Escriben en el fd 3, la terminal, para que todo lo
+# demás pueda ir al log.
 exec 3>&1
 b='' dim='' red='' green='' yellow='' cyan='' reset='' erase=''
 if [[ -t 3 && -z "${NO_COLOR:-}" ]]; then
@@ -43,7 +52,7 @@ if [[ -t 3 && -z "${NO_COLOR:-}" ]]; then
 fi
 if [[ -t 3 ]]; then erase=$'\r\033[K'; fi
 
-# Con --update cada sección es un renglón: ✓ si no hubo nada que hacer. El
+# Cada sección es un renglón: ✓ si no hubo nada que hacer. El
 # primer detalle lo vuelve título, y los detalles van debajo. Sin animación:
 # brew puede detenerse a pedir la contraseña, y la taparía.
 SECTION=""
@@ -53,7 +62,10 @@ WARNED=""
 section() {
 	end_section
 	SECTION="$1"
-	if [[ -t 3 ]]; then printf '  %s▸ %s%s  ' "$dim" "$1" "$reset" >&3; fi
+	running
+}
+running() { # el renglón de la sección mientras no tenga detalles
+	if [[ -n "$SECTION" && -t 3 ]]; then printf '%s  %s▸ %s%s  ' "$erase" "$dim" "$SECTION" "$reset" >&3; fi
 }
 heading() { # símbolo
 	if [[ -z "$SECTION" ]]; then return 0; fi
@@ -63,16 +75,16 @@ heading() { # símbolo
 end_section() { heading "${green}✓$reset"; }
 detail() { printf '      %s %s\n' "$1" "$2" >&3; } # símbolo, texto
 
-ok() {
-	if $UPDATE; then echo "ok: $1" >> "$LOG"; else echo "${dim}✓ $1$reset" >&3; fi
-}
+ok() { echo "ok: $1" >> "$LOG"; }
 bold() {
-	if ! $UPDATE; then echo "$b$1$reset" >&3; return 0; fi
 	heading "${cyan}●$reset"
 	detail "${dim}·$reset" "$1"
 }
+note() {
+	heading "${cyan}●$reset"
+	printf '        %s\n' "$1" >&3
+}
 warn() {
-	if ! $UPDATE; then echo "$yellow$1$reset" >&3; return 0; fi
 	# Los pasos de las preferencias corren dos veces: cada cosa se dice una
 	if grep -qxF -- "$1" <<< "$WARNED"; then return 0; fi
 	WARNED+="$1"$'\n'
@@ -81,17 +93,40 @@ warn() {
 	detail "${yellow}▲$reset" "$1"
 }
 failed() {
-	if ! $UPDATE; then warn "$1 Look above, then run setup again."; return 0; fi
 	NEEDS_ME=$((NEEDS_ME + 1))
 	heading "${red}✗$reset"
 	detail "${red}✗$reset" "$1 The end of ${LOG/#$HOME/~}:"
 	tail -n 5 "$LOG" | sed "s/^/        $dim/; s/\$/$reset/" >&3
 }
-sep() { if ! $UPDATE; then echo "-------------------"; fi; }
 
-ask() {
-	read -rp "$1 (y/n) " answer
-	[[ "$answer" == "y" ]]
+# Ctrl-c en una pregunta detiene todo; esc es un no, o una respuesta vacía.
+# gum dibuja desde el renglón en curso: se borra antes, y vuelve después.
+question() {
+	local status=0
+	if [[ -n "$SECTION" ]]; then printf '%s' "$erase" >&3; fi
+	"$@" || status=$?
+	if [[ $status -eq 130 ]]; then exit 130; fi
+	running
+	return $status
+}
+ask() { # pregunta, opciones de gum confirm
+	question gum confirm "$@"
+}
+# --char-limit 0: gum corta en 400, y el token de 1Password es más largo
+input() { # pregunta, opciones de gum input
+	question gum input --char-limit 0 --placeholder "" --header "$@" || true
+}
+
+quietly() { "$@" >> "$LOG" 2>&1; }
+
+# `set -e` puede detenerlo a la mitad, con la razón solo en el log
+trap 'status=$?; if [[ $status -ne 0 && $status -ne 130 ]]; then failed "Setup stopped."; fi' EXIT
+# sudo pregunta en la terminal aunque su salida vaya al log. El título de la
+# sección va antes, para que la pregunta quede debajo.
+export SUDO_PROMPT="      Your Mac password: "
+sudo() {
+	heading "${cyan}●$reset"
+	command sudo "$@"
 }
 
 # link ORIGEN DESTINO: deja DESTINO como symlink a ORIGEN, un archivo del repo.
@@ -115,9 +150,9 @@ link() {
 }
 
 # wanted TEXTO: ¿hago este cambio? Los pasos de $PREFERENCES la llaman antes
-# de cambiar algo. setup siempre dice que sí. Con --update, la primera vuelta
-# (list) solo junta lo que es distinto, y la segunda (apply) dice que sí a lo
-# que escogí.
+# de cambiar algo. En una compu nueva siempre dice que sí. En una ya
+# configurada, la primera vuelta (list) solo junta lo que es distinto, y la
+# segunda (apply) dice que sí a lo que escogí.
 CHOOSING=no
 wanted() {
 	case $CHOOSING in
@@ -127,17 +162,9 @@ wanted() {
 	esac
 }
 
-# --- Homebrew ---
-if [[ ! -x /opt/homebrew/bin/brew ]]; then
-	bold "Installing Homebrew..."
-	/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-fi
-eval "$(/opt/homebrew/bin/brew shellenv)"
-
 run_steps() {
 	local step
 	for step in "$@"; do
-		sep
 		source "$DOTFILES/setup.d/$step.sh"
 	done
 }
@@ -163,10 +190,9 @@ choose_preferences() {
 	if [[ $kept -gt 0 ]]; then detail "${dim}·$reset" "${dim}Left as they are: $kept$reset"; fi
 }
 
-# Instala y actualiza lo que dice un Brewfile. Con --update solo enseña lo que
-# cambia, conforme pasa.
+# Instala y actualiza lo que dice un Brewfile, y enseña lo que cambia conforme
+# pasa.
 bundle() {
-	if ! $UPDATE; then brew bundle install --file="$1"; return; fi
 	local line name status=1
 	while IFS= read -r line; do
 		name="${line#* }"
@@ -195,78 +221,84 @@ upgrade_languages() {
 	(cd "$HOME" && mise upgrade) >> "$LOG" 2>&1 || failed "mise did not upgrade everything."
 }
 
-# --- --update: los mismos pasos, por secciones ---
-if $UPDATE; then
-	mkdir -p "$(dirname "$LOG")"
-	date > "$LOG"
-	# `set -e` puede detenerlo a la mitad, con la razón solo en el log
-	trap 'status=$?; if [[ $status -ne 0 && $status -ne 130 ]]; then failed "The update stopped."; fi' EXIT
+# --- Los pasos ---------------------------------------------------------------
+# Primero lo que me necesita, y luego lo largo, que corre solo.
 
-	printf '\n  %s%s%s · %s\n\n' "$b" "$(scutil --get ComputerName)" "$reset" "$PROFILE" >&3
+printf '\n  %s%s%s · %s\n\n' "$b" "$(scutil --get ComputerName)" "$reset" "$PROFILE" >&3
 
-	# update-dotfiles dice en qué commit estaba el repo antes del pull
-	if [[ -n "${UPDATED_FROM:-}" ]]; then
-		section "Repo"
-		while IFS= read -r subject; do
-			if [[ -n "$subject" ]]; then bold "$subject"; fi
-		done <<< "$(git -C "$DOTFILES" log --format=%s "$UPDATED_FROM..HEAD")"
-	fi
+if [[ ! -x /opt/homebrew/bin/brew ]]; then
+	section "Homebrew"
+	bold "Installing Homebrew. It asks for your password and an enter."
+	/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+fi
+eval "$(/opt/homebrew/bin/brew shellenv)"
+# gum hace las preguntas, así que va antes que el Brewfile
+if ! command -v gum &>/dev/null; then quietly brew install gum; fi
 
-	# Estos pueden pedirme algo: su salida no va al log
-	section "System"
-	run_steps name 1password fish git github xcode server
-
-	section "Preferences"
-	choose_preferences
-
-	section "Apps"
-	OUTDATED="$(brew outdated --verbose 2>> "$LOG" || true)"
-	bundle "$DOTFILES/Brewfile" || failed "Something in the Brewfile was not installed."
-	if [[ "$PROFILE" == main ]]; then
-		bundle "$DOTFILES/Brewfile.main" || failed "Something in Brewfile.main was not installed."
-	fi
-	run_steps xcode
-
-	section "Config"
-	run_steps links ssh claude rex files >> "$LOG" 2>&1
-
-	section "Languages"
-	run_steps mise >> "$LOG" 2>&1
-	upgrade_languages
-
-	end_section
-	case $NEEDS_ME in
-		0) ending="Nothing needs you." ;;
-		1) ending="One thing needs you. It is marked above." ;;
-		*) ending="$NEEDS_ME things need you. They are marked above." ;;
-	esac
-	printf '\n  %sDone.%s %s\n\n' "$b" "$reset" "$ending" >&3
-	exit
+# update-dotfiles dice en qué commit estaba el repo antes del pull
+if [[ -n "${UPDATED_FROM:-}" ]]; then
+	section "Repo"
+	while IFS= read -r subject; do
+		if [[ -n "$subject" ]]; then bold "$subject"; fi
+	done <<< "$(git -C "$DOTFILES" log --format=%s "$UPDATED_FROM..HEAD")"
 fi
 
-# --- Primero, todo lo que me necesita ---
-# El nombre va antes que todo: la llave de GitHub lo lleva, y Tailscale y Rex
-# lo toman cuando inician sesión. 1Password abre la puerta a los secretos que
-# piden los demás pasos.
-sep
-install_apps=false
-if ask "Install the Brewfile apps?"; then install_apps=true; fi
+# Estos pueden pedirme algo: su salida no va al log. El nombre va antes que
+# todo: la llave de GitHub lo lleva, y Tailscale y Rex lo toman cuando inician
+# sesión. 1Password abre la puerta a los secretos que piden los demás pasos.
+section "System"
+install_apps=true
+if ! $UPDATE && ! ask "Install the Brewfile apps?"; then install_apps=false; fi
 # xcode va dos veces: aquí por si Xcode ya está, y después del Brewfile, que es
 # quien lo instala. Sin su licencia no corren brew, git ni el compilador.
 run_steps name 1password fish git github xcode server
 
-# --- Después, lo largo, que corre solo ---
+if $CONFIGURED; then
+	section "Preferences"
+	choose_preferences
+fi
+
 # Brewfile es para todas las máquinas; Brewfile.main, las apps de la de diario.
+section "Apps"
 if $install_apps; then
-	sep
+	if ! $CONFIGURED; then
+		bold "This takes a while. To follow it: tail -f ${LOG/#$HOME/~}"
+	fi
+	OUTDATED="$(brew outdated --verbose 2>> "$LOG" || true)"
 	bundle "$DOTFILES/Brewfile" || failed "Something in the Brewfile was not installed."
 	run_steps xcode
 	if [[ "$PROFILE" == main ]]; then
 		bundle "$DOTFILES/Brewfile.main" || failed "Something in Brewfile.main was not installed."
 	fi
+else
+	bold "Skipped"
 fi
-run_steps links ssh mise claude rex files "${PREFERENCES[@]}"
 
-sep
-if [[ "$PROFILE" == claude ]]; then guide=MAQUINA-CLAUDE.md; else guide=README.md; fi
-bold "Done. What is left to do by hand is in $guide."
+# Estos corren sin teclado: si algo pregunta, falla en vez de esperar una
+# respuesta a una pregunta que nadie ve.
+section "Config"
+run_steps links ssh claude rex files < /dev/null >> "$LOG" 2>&1
+
+section "Languages"
+run_steps mise < /dev/null >> "$LOG" 2>&1
+if $UPDATE; then upgrade_languages; fi
+
+# En una compu nueva van al final y sin preguntar: casi todo es distinto, el
+# Dock necesita las apps, y el fondo, las fotos.
+if ! $CONFIGURED; then
+	section "Preferences"
+	run_steps "${PREFERENCES[@]}" < /dev/null >> "$LOG" 2>&1
+fi
+
+end_section
+case $NEEDS_ME in
+	0) ending="Nothing needs you." ;;
+	1) ending="One thing needs you. It is marked above." ;;
+	*) ending="$NEEDS_ME things need you. They are marked above." ;;
+esac
+printf '\n  %sDone.%s %s\n' "$b" "$reset" "$ending" >&3
+if ! $UPDATE; then
+	if [[ "$PROFILE" == claude ]]; then guide=MAQUINA-CLAUDE.md; else guide=README.md; fi
+	printf '  What is left to do by hand is in %s.\n' "$guide" >&3
+fi
+echo >&3

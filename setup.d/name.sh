@@ -8,7 +8,7 @@ if scutil --get HostName &>/dev/null; then
 	return 0
 fi
 
-read -rp "What is this Mac called? (enter to keep the factory name) " name
+name="$(input "What is this Mac called? Enter keeps the factory name.")"
 if [[ -z "$name" ]]; then return 0; fi
 
 # En la red va en minúsculas, sin acentos ni espacios: "Hal 9000" queda hal-9000

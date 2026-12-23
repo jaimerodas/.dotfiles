@@ -3,7 +3,8 @@
 # siguen (la llave para firmar, los hosts de SSH, el bucket de wallpapers).
 
 if ! command -v op &>/dev/null; then
-	brew install --cask 1password-cli
+	bold "Installing the 1Password CLI"
+	quietly brew install --cask 1password-cli
 fi
 
 # --- Las máquinas de Claude: el token de una cuenta de servicio ---
@@ -17,12 +18,12 @@ if [[ "$PROFILE" == claude ]]; then
 		export OP_SERVICE_ACCOUNT_TOKEN
 	fi
 	if [[ ! -f "$TOKEN_FILE" ]]; then
-		read -rsp "1Password service account token (enter for later): " OP_SERVICE_ACCOUNT_TOKEN
-		echo
+		OP_SERVICE_ACCOUNT_TOKEN="$(input "1Password service account token. Enter leaves it for later." --password)"
 		if [[ -n "$OP_SERVICE_ACCOUNT_TOKEN" ]]; then
 			mkdir -p "$(dirname "$TOKEN_FILE")"
 			(umask 077; echo "set -gx OP_SERVICE_ACCOUNT_TOKEN $OP_SERVICE_ACCOUNT_TOKEN" > "$TOKEN_FILE")
 			export OP_SERVICE_ACCOUNT_TOKEN
+			bold "Saved the 1Password token"
 		fi
 	fi
 	return 0
@@ -30,16 +31,17 @@ fi
 
 # --- La de diario: la app, con sesión y conectada al CLI ---
 if [[ ! -d /Applications/1Password.app ]]; then
-	brew install --cask 1password
+	bold "Installing 1Password"
+	quietly brew install --cask 1password
 fi
 
 # `op account list` contesta sin desbloquear nada: solo dice si el CLI ya ve
 # una cuenta. Si no ve la app no da error: contesta vacío.
 until [[ -n "$(op account list)" ]]; do
 	bold "The 1Password CLI does not see the app yet. In 1Password:"
-	echo "  1. Sign in."
-	echo "  2. In Settings → Developer, select \"Integrate with 1Password CLI\" and turn on the SSH agent."
-	echo "  3. If it was already selected, quit 1Password (⌘Q) and open it again."
+	note "1. Sign in."
+	note "2. In Settings → Developer, select \"Integrate with 1Password CLI\" and turn on the SSH agent."
+	note "3. If it was already selected, quit 1Password (⌘Q) and open it again."
 	# El CLI llega a la app por la carpeta de datos de 1Password, y macOS
 	# cuida las carpetas de otras apps: una terminal nueva no puede entrar.
 	if ls "$HOME/Library/Group Containers/2BUA8C4S2C.com.1password" 2>&1 | grep -q "not permitted"; then
@@ -47,12 +49,11 @@ until [[ -n "$(op account list)" ]]; do
 		warn "In System Settings → Privacy & Security → Full Disk Access, turn on this terminal."
 		warn "Then quit it, open it and run setup again."
 	fi
-	echo "While you are there, sign in to the App Store: the Brewfile installs apps from it."
-	read -rp "Press enter when it is ready (s to skip 1Password): " answer
-	if [[ "$answer" == s ]]; then break; fi
+	note "While you are there, sign in to the App Store: the Brewfile installs apps from it."
+	if ! ask "Is 1Password ready?" --affirmative "Check again" --negative "Go on without it"; then break; fi
 done
 if [[ -n "$(op account list 2>/dev/null)" ]]; then ok "1Password is ready"; fi
 
 # El autollenado de contraseñas del sistema. Es el mismo interruptor de
 # System Settings → General → AutoFill & Passwords.
-pluginkit -e use -i com.1password.1password.autofill-extension || true
+quietly pluginkit -e use -i com.1password.1password.autofill-extension || true

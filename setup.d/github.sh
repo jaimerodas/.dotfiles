@@ -5,13 +5,14 @@
 # revocar sin tocar las otras máquinas.
 
 if ! command -v gh &>/dev/null; then
-	brew install gh
+	quietly brew install gh
 fi
 
 if ! gh auth status &>/dev/null; then
 	# Las de Claude registran su llave, y para eso gh pide más permisos
 	gh_scopes=""
 	if [[ "$PROFILE" == claude ]]; then gh_scopes="--scopes admin:public_key,admin:ssh_signing_key"; fi
+	bold "Logging in to GitHub"
 	gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web $gh_scopes
 else
 	ok "gh is already logged in to GitHub"
@@ -37,15 +38,15 @@ fi
 # La misma llave entra y firma
 if [[ "$(git config --global user.signingkey)" == "$KEY.pub" ]]; then
 	ok "GitHub already knows this machine's key"
-elif gh ssh-key add "$KEY.pub" --title "$KEY_TITLE" --type authentication \
-	&& gh ssh-key add "$KEY.pub" --title "$KEY_TITLE" --type signing; then
+elif quietly gh ssh-key add "$KEY.pub" --title "$KEY_TITLE" --type authentication \
+	&& quietly gh ssh-key add "$KEY.pub" --title "$KEY_TITLE" --type signing; then
 	git config --file "$HOME/.gitconfig" user.signingkey "$KEY.pub"
 	git config --file "$HOME/.gitconfig" gpg.format ssh
 	git config --file "$HOME/.gitconfig" commit.gpgsign true
 	bold "GitHub now knows this machine's key, for access and for signing commits"
-	echo "To let it into a droplet, run this from the daily machine:"
+	note "To let it into a droplet, run this from the daily machine:"
 	# Sin <<<: la compu de diario corre fish
-	echo "  echo '$(cat "$KEY.pub")' | ssh HOST 'cat >> ~/.ssh/authorized_keys'"
+	note "echo '$(cat "$KEY.pub")' | ssh HOST 'cat >> ~/.ssh/authorized_keys'"
 else
 	warn "I could not register the key on GitHub. Run this, then setup again:"
 	warn "  gh auth refresh -s admin:public_key,admin:ssh_signing_key"

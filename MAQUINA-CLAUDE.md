@@ -66,7 +66,7 @@ Las preguntas llegan en este orden:
 2. Homebrew pide tu contraseña y un enter.
 3. "Install the Brewfile apps?": `y`.
 4. "What is this Mac called?": por ejemplo `Hal 9000`. En la red queda `hal-9000`, y la llave de GitHub, Tailscale y Rex usan ese nombre.
-5. El token de 1Password. Cópialo en la compu de diario y pégalo con ⌘V en la ventana de Screen Sharing. La pregunta no muestra lo que pegas: da enter.
+5. El token de 1Password. Cópialo en la compu de diario y pégalo con ⌘V en la ventana de Screen Sharing. La pregunta muestra puntos en vez de lo que pegas: da enter.
 6. "Make fish the default shell?": `y`, y tu contraseña.
 7. "Configure git?": `y`, tu nombre y tu correo.
 8. GitHub: anota el código que muestra `gh` y da enter. Cierra el Safari que abre. En la compu de diario, abre https://github.com/login/device, escribe el código y aprueba.
@@ -82,7 +82,7 @@ Durante la parte larga, acepta estas tres cosas:
 
 Si algo falla, corre `~/Developer/dotfiles/setup claude` otra vez. Cada paso se salta lo que ya está hecho.
 
-Al final, abre Safari una vez, ciérralo y corre `~/Developer/dotfiles/setup claude` otra vez. Las preferencias de Safari piden que Safari ya haya abierto.
+Al final, abre Safari una vez, ciérralo, corre `update-dotfiles` en una terminal nueva y marca todo con ctrl+a. Las preferencias de Safari piden que Safari ya haya abierto.
 
 ## 3. Terminar a mano
 

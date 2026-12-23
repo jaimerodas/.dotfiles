@@ -9,10 +9,11 @@ fi
 if ! ask "Make fish the default shell?"; then return 0; fi
 
 if ! command -v fish &>/dev/null; then
-	brew install fish
+	quietly brew install fish
 fi
 FISH_PATH="$(command -v fish)"
 
+bold "Changing the default shell takes your password"
 if ! grep -qxF "$FISH_PATH" /etc/shells; then
 	echo "$FISH_PATH" | sudo tee -a /etc/shells >/dev/null
 fi

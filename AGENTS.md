@@ -32,8 +32,10 @@ zsh/                  # zshenv, zprofile, zshrc: mise shims for non-fish shells
 - **Symlinks**: every config is symlinked file by file from `setup.d/links.sh`, the only place that creates links. The one exception is `claude/settings.json`, which is copied once. A machine can keep its own untracked files next to them.
 - **Location**: scripts find the repo from their own path. Never hardcode it.
 - **Order**: `setup` runs everything that needs the user first (computer name, 1Password, default shell, git identity, GitHub login, server configuration), then the long unattended part. The one exception is `xcode.sh`, which runs again after `Brewfile` installs Xcode and may ask for the password there. Two casks in `Brewfile` install a `pkg`, so `brew bundle` can ask for the password too. The GitHub key title, Tailscale and Rex take the name at registration, so `name.sh` runs first. A new step that prompts goes in the first group.
-- **Update mode**: `setup --update` installs the Brewfiles without asking, runs `mise upgrade`, and never changes a preference without asking. The steps in `PREFERENCES` (`wallpapers`, `dock`, `macos`) call `wanted "<description>"` right before each change. They run once to list the differences, and again to apply the chosen ones. In a normal `setup`, `wanted` always says yes. A new step that changes something people also change by hand goes in `PREFERENCES` and calls `wanted`.
-- **Messages**: a step speaks only through `ok` (it was already fine), `bold` (it changed something), `warn` (the user must act) and `failed` (a command failed; it shows the end of the log). `--update` shows one line per section, hides every `ok`, and sends the raw output of the unattended sections to `~/Library/Logs/update-dotfiles.log`. A step that can prompt must run in the `System` section, whose output is not redirected.
+- **One flow**: `setup` and `setup --update` run the same sections, listed once at the end of `setup`. `--update` does not ask about the Brewfile, runs `mise upgrade`, and does not mention the guide.
+- **Preferences**: the steps in `PREFERENCES` (`wallpapers`, `dock`, `macos`) call `wanted "<description>"` right before each change. On a configured Mac (`links.sh` has run before) they run once to list the differences, and again to apply the ones the user chose. On a new Mac they run last and `wanted` always says yes. A new step that changes something people also change by hand goes in `PREFERENCES` and calls `wanted`.
+- **Messages**: a step speaks only through `ok` (it was already fine, log only), `bold` (it changed something), `note` (instructions), `warn` (the user must act) and `failed` (a command failed; it shows the end of the log). Everything else goes to `~/Library/Logs/dotfiles.log`: wrap noisy commands in `quietly`.
+- **Questions**: ask with `ask` or `input`, which use gum, only in the `System` section. The sections after `Apps` run without a keyboard, so a hidden question fails instead of waiting. `input` lifts gum's 400-character limit, because the 1Password token is longer.
 - **Idempotency**: every script in setup.d/ checks state before it acts. Running `setup` again is safe.
 - **Runtimes**: Ruby, Node, Go, Python, Bun and uv come from mise (`mise/config.toml`), never from the Brewfile. kamal is a mise tool too (`gem:kamal`), not a default gem: mise installs default gems only together with a Ruby, so a failed first install left kamal missing for good.
 - **Personal data stays out**: name, email and signing key live in `~/.gitconfig`; SSH hosts in `~/.ssh/config.local`; the 1Password service account token in `~/.config/fish/conf.d/op-token.fish`. None is tracked.
@@ -54,7 +56,7 @@ zsh/                  # zshenv, zprofile, zshrc: mise shims for non-fish shells
 
 ## Setup scripts (setup.d/)
 
-Each script is sourced by `setup` and uses its helpers: `ok()`, `bold()`, `warn()`, `failed()`, `ask()`, `sep()`, `link()`, `wanted()`, plus `$DOTFILES` and `$PROFILE`.
+Each script is sourced by `setup` and uses its helpers: `ok()`, `bold()`, `note()`, `warn()`, `failed()`, `ask()`, `input()`, `quietly()`, `link()`, `wanted()`, plus `$DOTFILES` and `$PROFILE`.
 
 | Script | Purpose | Idempotency check |
 |---|---|---|
@@ -72,7 +74,7 @@ Each script is sourced by `setup` and uses its helpers: `ok()`, `bold()`, `warn(
 | rex.sh | Installs Rex's terminfo entry and its ssh guard. `ssh/config` includes the guard, because Rex does not edit a linked `~/.ssh/config`. Claude only: adds Rex to the Login Items, so sessions come back after a reboot | `rex terminfo status` says `Ready`; the login items from System Events |
 | files.sh | Connects the B2 bucket in rclone, creates the folders this machine syncs, loads the weekly `sync-files` agent | Checks the rclone remote and the loaded agent |
 | wallpapers.sh | Points the desktop at `~/Pictures/Wallpapers` | Checks the folder each desktop uses |
-| dock.sh | Main only. Sets the Dock to the apps and folders listed in the script, in that order. The list wins over manual changes, but `--update` asks first | Compares the names in the Dock with the list |
+| dock.sh | Main only. Sets the Dock to the apps and folders listed in the script, in that order. The list wins over manual changes, but on a configured Mac it asks first | Compares the names in the Dock with the list |
 | macos.sh | Applies a table of `defaults` values, Safari's included | Compares each current value; Safari rows wait until Safari is closed and has run once |
 
 ## When making changes
