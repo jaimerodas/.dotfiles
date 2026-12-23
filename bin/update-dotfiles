@@ -9,6 +9,8 @@ set -euo pipefail
 
 # Desde el symlink de ~/.local/bin hasta el repo
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."
+UPDATED_FROM="$(git rev-parse HEAD)" # para que setup diga qué llegó
+export UPDATED_FROM
 # Sin rebase, que git/config prende y que no corre si hay cambios sin commit
-git pull --ff-only --no-rebase
+git pull --quiet --ff-only --no-rebase
 exec ./setup --update "$@"

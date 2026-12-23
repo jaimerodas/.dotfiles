@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Jaime Rodas's macOS dotfiles. The repo uses Spanish for commits, comments, user-facing messages, and the README. The repo is public.
+Jaime Rodas's macOS dotfiles. The repo uses Spanish for commits, comments, and the README. The messages of `setup` and `update-dotfiles` are in English. The repo is public.
 
 ## Profiles
 
@@ -32,7 +32,8 @@ zsh/                  # zshenv, zprofile, zshrc: mise shims for non-fish shells
 - **Symlinks**: every config is symlinked file by file from `setup.d/links.sh`, the only place that creates links. The one exception is `claude/settings.json`, which is copied once. A machine can keep its own untracked files next to them.
 - **Location**: scripts find the repo from their own path. Never hardcode it.
 - **Order**: `setup` runs everything that needs the user first (computer name, 1Password, default shell, git identity, GitHub login, server configuration), then the long unattended part. The one exception is `xcode.sh`, which runs again after `Brewfile` installs Xcode and may ask for the password there. Two casks in `Brewfile` install a `pkg`, so `brew bundle` can ask for the password too. The GitHub key title, Tailscale and Rex take the name at registration, so `name.sh` runs first. A new step that prompts goes in the first group.
-- **Update mode**: `setup --update` installs the Brewfiles without asking, runs `mise upgrade`, and never changes a preference without asking. The steps in `PREFERENCES` (`wallpapers`, `dock`, `macos`) call `wanted "<description>"` right before each change. They run once to list the differences, and again to apply the chosen ones. In a normal `setup`, `wanted` always says yes. A new step that changes something people also change by hand goes in `PREFERENCES`, calls `wanted`, and sends its failures to stderr, because the listing run hides stdout.
+- **Update mode**: `setup --update` installs the Brewfiles without asking, runs `mise upgrade`, and never changes a preference without asking. The steps in `PREFERENCES` (`wallpapers`, `dock`, `macos`) call `wanted "<description>"` right before each change. They run once to list the differences, and again to apply the chosen ones. In a normal `setup`, `wanted` always says yes. A new step that changes something people also change by hand goes in `PREFERENCES` and calls `wanted`.
+- **Messages**: a step speaks only through `ok` (it was already fine), `bold` (it changed something), `warn` (the user must act) and `failed` (a command failed; it shows the end of the log). `--update` shows one line per section, hides every `ok`, and sends the raw output of the unattended sections to `~/Library/Logs/update-dotfiles.log`. A step that can prompt must run in the `System` section, whose output is not redirected.
 - **Idempotency**: every script in setup.d/ checks state before it acts. Running `setup` again is safe.
 - **Runtimes**: Ruby, Node, Go, Python, Bun and uv come from mise (`mise/config.toml`), never from the Brewfile. kamal is a mise tool too (`gem:kamal`), not a default gem: mise installs default gems only together with a Ruby, so a failed first install left kamal missing for good.
 - **Personal data stays out**: name, email and signing key live in `~/.gitconfig`; SSH hosts in `~/.ssh/config.local`; the 1Password service account token in `~/.config/fish/conf.d/op-token.fish`. None is tracked.
@@ -48,11 +49,12 @@ zsh/                  # zshenv, zprofile, zshrc: mise shims for non-fish shells
 - `setup.d/server.sh` turns off SSH password logins as soon as `~/.ssh/authorized_keys` holds a key, and those keys come from the GitHub account. If a machine's key is not on GitHub, that machine cannot get in over SSH, only through Screen Sharing.
 - `setup.d/wallpapers.sh` edits the undocumented file where macOS stores wallpaper choices. It was verified on macOS 27.2 only.
 - Safari's Develop menu needs two keys in `setup.d/macos.sh`. On macOS 26.6.2 `IncludeDevelopMenu` went back to off by itself. WebKit also reads `com.apple.Safari.SandboxBroker ShowDevelopMenu`, so the script sets both. Not confirmed yet that this is enough.
+- macOS ships bash 3.2, which reads part of a symbol as part of the variable name before it: `$green✓` prints garbage. Write `${green}✓`.
 - `claude/settings.json` is a starting point, not the live file. `claude.sh` copies it to `~/.claude/settings.json` once, when the machine has none. On the `claude` profile the copy adds `autoUpdatesChannel: "stable"` and `remoteControlAtStartup: true`. Never link it: Claude Code writes project details there (the `autoMode` block), and this repo is public.
 
 ## Setup scripts (setup.d/)
 
-Each script is sourced by `setup` and uses its helpers: `bold()`, `warn()`, `ask()`, `sep()`, `link()`, plus `$DOTFILES` and `$PROFILE`.
+Each script is sourced by `setup` and uses its helpers: `ok()`, `bold()`, `warn()`, `failed()`, `ask()`, `sep()`, `link()`, `wanted()`, plus `$DOTFILES` and `$PROFILE`.
 
 | Script | Purpose | Idempotency check |
 |---|---|---|

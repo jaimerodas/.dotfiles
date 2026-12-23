@@ -17,9 +17,9 @@ if ! rclone listremotes 2>/dev/null | grep -qx "setup-files:"; then
 	if [[ -n "$b2_id" && -n "$b2_key" && -n "$b2_bucket" ]]; then
 		rclone config create setup-files-b2 b2 account="$b2_id" key="$b2_key" >/dev/null
 		rclone config create setup-files alias remote="setup-files-b2:$b2_bucket" >/dev/null
-		bold "Bucket de archivos conectado"
+		bold "Connected the shared files bucket"
 	else
-		warn "No pude leer la llave del bucket. Revisa el item b2-setup-files en 1Password y corre setup otra vez."
+		warn "I could not read the bucket key. Check the b2-setup-files item in 1Password and run setup again."
 	fi
 fi
 
@@ -31,14 +31,14 @@ if ! rclone listremotes 2>/dev/null | grep -qx "setup-files:"; then
 	return 0
 fi
 if launchctl print "gui/$UID/$AGENT" &>/dev/null; then
-	warn "Los archivos del bucket ya se sincronizan cada semana"
+	ok "The shared files already sync every week"
 	return 0
 fi
 mkdir -p "$HOME/Library/LaunchAgents"
 cp "$DOTFILES/launchd/$AGENT.plist" "$HOME/Library/LaunchAgents/$AGENT.plist"
 launchctl bootstrap "gui/$UID" "$HOME/Library/LaunchAgents/$AGENT.plist"
-bold "Sincronizando wallpapers y fuentes por primera vez..."
-"$DOTFILES/bin/sync-files" || warn "La sincronización falló. Corre sync-files para ver por qué."
+bold "Syncing wallpapers and fonts for the first time..."
+"$DOTFILES/bin/sync-files" || warn "The sync failed. Run sync-files to see why."
 # En una compu nueva macOS no vio las fuentes recién bajadas hasta reiniciar
 # su servicio de fuentes, que vuelve a arrancar solo.
 # ponytail: solo aquí. Si las fuentes que llegan después con la tarea semanal

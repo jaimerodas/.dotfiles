@@ -8,14 +8,14 @@
 LOCAL_GITCONFIG="$HOME/.gitconfig"
 
 if git config --global user.name &>/dev/null && git config --global user.email &>/dev/null; then
-	warn "Git ya tiene nombre y correo"
+	ok "Git already has a name and an email"
 	return 0
 fi
 
-if ! ask "¿Configurar git?"; then return 0; fi
+if ! ask "Configure git?"; then return 0; fi
 
-read -rp "Nombre: " git_name
-read -rp "Correo: " git_email
+read -rp "Name: " git_name
+read -rp "Email: " git_email
 git config --file "$LOCAL_GITCONFIG" user.name "$git_name"
 git config --file "$LOCAL_GITCONFIG" user.email "$git_email"
 
@@ -25,7 +25,7 @@ git config --file "$LOCAL_GITCONFIG" user.email "$git_email"
 if [[ "$PROFILE" == main ]]; then
 	signing_key="$(op read "op://Private/mxpg6jq54t5q7w7bpbhudxvnxy/public key" || true)"
 	if [[ -z "$signing_key" ]]; then
-		read -rp "No pude leer la llave para firmar de 1Password. Pégala (enter para no firmar): " signing_key
+		read -rp "I could not read the signing key from 1Password. Paste it (enter to not sign): " signing_key
 	fi
 	if [[ -n "$signing_key" ]]; then
 		git config --file "$LOCAL_GITCONFIG" user.signingkey "$signing_key"
@@ -35,4 +35,4 @@ if [[ "$PROFILE" == main ]]; then
 	fi
 fi
 
-bold "Git configurado"
+bold "Git is configured"

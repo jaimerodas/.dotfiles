@@ -64,11 +64,11 @@ Las preguntas llegan en este orden:
 
 1. Un diálogo para instalar las Command Line Tools de Xcode. Instálalas y da enter en Terminal.
 2. Homebrew pide tu contraseña y un enter.
-3. "¿Instalar las apps del Brewfile?": `y`.
-4. "¿Cómo se llama esta Mac?": por ejemplo `Hal 9000`. En la red queda `hal-9000`, y la llave de GitHub, Tailscale y Rex usan ese nombre.
+3. "Install the Brewfile apps?": `y`.
+4. "What is this Mac called?": por ejemplo `Hal 9000`. En la red queda `hal-9000`, y la llave de GitHub, Tailscale y Rex usan ese nombre.
 5. El token de 1Password. Cópialo en la compu de diario y pégalo con ⌘V en la ventana de Screen Sharing. La pregunta no muestra lo que pegas: da enter.
-6. "¿Dejar fish como shell por defecto?": `y`, y tu contraseña.
-7. "¿Configurar git?": `y`, tu nombre y tu correo.
+6. "Make fish the default shell?": `y`, y tu contraseña.
+7. "Configure git?": `y`, tu nombre y tu correo.
 8. GitHub: anota el código que muestra `gh` y da enter. Cierra el Safari que abre. En la compu de diario, abre https://github.com/login/device, escribe el código y aprueba.
 9. Tu contraseña, para la configuración de servidor.
 

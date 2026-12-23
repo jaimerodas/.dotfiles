@@ -9,44 +9,44 @@ if [[ "$PROFILE" != claude ]]; then return 0; fi
 # autorestart solo existe en las Mac de escritorio, como la Mac mini
 pm() { pmset -g | awk -v key="$1" '$1 == key { print $2 }'; }
 if [[ "$(pm sleep)" == 0 && "$(pm autorestart)" == 1 ]]; then
-	warn "La Mac ya no se duerme"
+	ok "The Mac never sleeps"
 # womp la despierta por red; tcpkeepalive y ttyskeepawake mantienen vivas las
 # sesiones de SSH
 elif sudo pmset -a sleep 0 disksleep 0 displaysleep 5 autorestart 1 womp 1 tcpkeepalive 1 ttyskeepawake 1; then
-	bold "La Mac ya no se duerme"
+	bold "The Mac no longer sleeps"
 else
-	warn "No pude cambiar la energía. Corre setup otra vez."
+	warn "I could not change the power settings. Run setup again."
 fi
 
 # --- Firewall ---
 FIREWALL=/usr/libexec/ApplicationFirewall/socketfilterfw
 if "$FIREWALL" --getglobalstate | grep -q "is enabled"; then
-	warn "El firewall ya está prendido"
+	ok "The firewall is on"
 elif sudo "$FIREWALL" --setglobalstate on >/dev/null; then
-	bold "Firewall prendido"
+	bold "Turned on the firewall"
 else
-	warn "No pude prender el firewall"
+	warn "I could not turn on the firewall"
 fi
 
 # --- Los macOS nuevos se instalan a mano; los parches de seguridad, solos ---
 UPDATES=/Library/Preferences/com.apple.SoftwareUpdate
 if [[ "$(defaults read "$UPDATES" AutomaticallyInstallMacOSUpdates 2>/dev/null)" == 0 ]]; then
-	warn "macOS ya no se actualiza solo"
+	ok "macOS does not upgrade itself"
 elif sudo defaults write "$UPDATES" AutomaticallyInstallMacOSUpdates -bool false; then
-	bold "macOS ya no se actualiza solo"
+	bold "macOS no longer upgrades itself"
 else
-	warn "No pude apagar las actualizaciones automáticas de macOS"
+	warn "I could not turn off automatic macOS upgrades"
 fi
 
 # --- SSH: Remote Login, con las llaves de mis otras compus ---
 # Con Remote Login prendido, launchd escucha en el puerto 22. systemsetup pide
 # Full Disk Access para la terminal, como el resto de setup.
 if nc -z -G 2 127.0.0.1 22 &>/dev/null; then
-	warn "Remote Login ya está prendido"
+	ok "Remote Login is on"
 elif sudo systemsetup -f -setremotelogin on >/dev/null; then
-	bold "Remote Login prendido"
+	bold "Turned on Remote Login"
 else
-	warn "No pude prender Remote Login. Préndelo en System Settings → General → Sharing."
+	warn "I could not turn on Remote Login. Turn it on in System Settings → General → Sharing."
 fi
 
 # Las llaves son las de mi cuenta de GitHub, menos las de las máquinas de
@@ -55,7 +55,7 @@ fi
 AUTHORIZED="$HOME/.ssh/authorized_keys"
 github_keys="$(gh api user/keys --jq '.[] | select(.title | startswith("claude@") | not) | .key' 2>/dev/null || true)"
 if [[ -z "$github_keys" ]]; then
-	warn "No pude leer mis llaves de GitHub. Cuando gh tenga sesión, corre setup otra vez."
+	warn "I could not read your GitHub keys. When gh is logged in, run setup again."
 else
 	(umask 077; touch "$AUTHORIZED")
 	added=0
@@ -65,18 +65,18 @@ else
 			added=$((added + 1))
 		fi
 	done <<< "$github_keys"
-	if [[ $added -gt 0 ]]; then bold "Llaves de GitHub nuevas en $AUTHORIZED: $added"; fi
+	if [[ $added -gt 0 ]]; then bold "New GitHub keys in $AUTHORIZED: $added"; fi
 fi
 
 # Sin contraseña solo cuando ya hay una llave que entre; si no, nadie entraría.
 # sshd lee este archivo en cada conexión: no hace falta reiniciarlo.
 KEYS_ONLY=/etc/ssh/sshd_config.d/200-solo-llaves.conf
 if [[ -f "$KEYS_ONLY" ]]; then
-	warn "SSH ya solo acepta llaves"
+	ok "SSH only accepts keys"
 elif [[ ! -s "$AUTHORIZED" ]]; then
-	warn "SSH todavía acepta contraseña: no hay llaves en $AUTHORIZED."
+	warn "SSH still accepts passwords: there are no keys in $AUTHORIZED."
 elif printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' | sudo tee "$KEYS_ONLY" >/dev/null; then
-	bold "SSH ya solo acepta llaves. Pruébalo desde la compu de diario: ssh $(scutil --get LocalHostName).local"
+	bold "SSH now only accepts keys. Try it from the daily machine: ssh $(scutil --get LocalHostName).local"
 else
-	warn "No pude apagar las contraseñas de SSH. Corre setup otra vez."
+	warn "I could not turn off SSH passwords. Run setup again."
 fi

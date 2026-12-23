@@ -58,8 +58,8 @@ try:
         missing = [n.removesuffix(".app") for n in sum(new, []) if n not in sum(now, [])]
         extra = [n.removesuffix(".app") for n in sum(now, []) if n not in sum(new, [])]
         changes = [f"{verb} {', '.join(items)}"
-                   for verb, items in (("agrega", missing), ("quita", extra)) if items]
-        print("Dock: " + ("; ".join(changes) or "otro orden"))
+                   for verb, items in (("adds", missing), ("removes", extra)) if items]
+        print("Dock: " + ("; ".join(changes) or "new order"))
     else:
         dock["persistent-apps"], dock["persistent-others"] = apps, folders
         subprocess.run(["defaults", "import", "com.apple.dock", "-"],
@@ -72,14 +72,14 @@ PYTHON
 
 changes="$(dock check || true)"
 if [[ "$changes" == same ]]; then
-	warn "El Dock ya está acomodado"
+	ok "The Dock is already arranged"
 elif [[ -z "$changes" ]]; then
-	warn "No pude leer el Dock" >&2
+	warn "I could not read the Dock"
 elif wanted "$changes"; then
 	if [[ "$(dock apply)" == changed ]]; then
 		killall Dock
-		bold "Dock acomodado"
+		bold "Arranged the Dock"
 	else
-		warn "No pude acomodar el Dock" >&2
+		warn "I could not arrange the Dock"
 	fi
 fi

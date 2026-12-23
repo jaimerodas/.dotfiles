@@ -17,7 +17,7 @@ if [[ "$PROFILE" == claude ]]; then
 		export OP_SERVICE_ACCOUNT_TOKEN
 	fi
 	if [[ ! -f "$TOKEN_FILE" ]]; then
-		read -rsp "Token de la cuenta de servicio de 1Password (enter para después): " OP_SERVICE_ACCOUNT_TOKEN
+		read -rsp "1Password service account token (enter for later): " OP_SERVICE_ACCOUNT_TOKEN
 		echo
 		if [[ -n "$OP_SERVICE_ACCOUNT_TOKEN" ]]; then
 			mkdir -p "$(dirname "$TOKEN_FILE")"
@@ -36,22 +36,22 @@ fi
 # `op account list` contesta sin desbloquear nada: solo dice si el CLI ya ve
 # una cuenta. Si no ve la app no da error: contesta vacío.
 until [[ -n "$(op account list)" ]]; do
-	bold "El CLI de 1Password todavía no ve la app. En 1Password:"
-	echo "  1. Inicia sesión."
-	echo "  2. En Settings → Developer, marca \"Integrate with 1Password CLI\" y prende el agente SSH."
-	echo "  3. Si ya estaba marcado, cierra 1Password por completo (⌘Q) y ábrelo otra vez."
+	bold "The 1Password CLI does not see the app yet. In 1Password:"
+	echo "  1. Sign in."
+	echo "  2. In Settings → Developer, select \"Integrate with 1Password CLI\" and turn on the SSH agent."
+	echo "  3. If it was already selected, quit 1Password (⌘Q) and open it again."
 	# El CLI llega a la app por la carpeta de datos de 1Password, y macOS
 	# cuida las carpetas de otras apps: una terminal nueva no puede entrar.
 	if ls "$HOME/Library/Group Containers/2BUA8C4S2C.com.1password" 2>&1 | grep -q "not permitted"; then
-		warn "macOS no deja a esta terminal leer los datos de 1Password, y por eso el CLI no ve la app."
-		warn "En System Settings → Privacy & Security → Full Disk Access, prende esta terminal."
-		warn "Luego ciérrala, ábrela y corre setup otra vez."
+		warn "macOS does not let this terminal read 1Password's data, so the CLI does not see the app."
+		warn "In System Settings → Privacy & Security → Full Disk Access, turn on this terminal."
+		warn "Then quit it, open it and run setup again."
 	fi
-	echo "De paso, entra a la App Store: el Brewfile instala apps de ahí."
-	read -rp "Enter cuando esté listo (s para seguir sin 1Password): " answer
+	echo "While you are there, sign in to the App Store: the Brewfile installs apps from it."
+	read -rp "Press enter when it is ready (s to skip 1Password): " answer
 	if [[ "$answer" == s ]]; then break; fi
 done
-if [[ -n "$(op account list 2>/dev/null)" ]]; then warn "1Password está listo"; fi
+if [[ -n "$(op account list 2>/dev/null)" ]]; then ok "1Password is ready"; fi
 
 # El autollenado de contraseñas del sistema. Es el mismo interruptor de
 # System Settings → General → AutoFill & Passwords.

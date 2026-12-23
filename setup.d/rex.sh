@@ -12,14 +12,14 @@
 if ! command -v rex &>/dev/null; then return 0; fi
 
 if rex terminfo status --autostart=false 2>/dev/null | grep -q '^Ready'; then
-	warn "La terminfo de Rex ya está lista"
+	ok "Rex's terminfo is ready"
 else
 	mkdir -p "$HOME/.config/rex"
 	touch "$HOME/.config/rex/ssh_config"
 	if rex terminfo setup --autostart=false >/dev/null; then
-		bold "Instalé la terminfo de Rex y su guarda de ssh"
+		bold "Installed Rex's terminfo and its ssh guard"
 	else
-		warn "No pude instalar la terminfo de Rex. Corre: rex terminfo setup"
+		warn "I could not install Rex's terminfo. Run: rex terminfo setup"
 	fi
 fi
 
@@ -27,9 +27,9 @@ if [[ "$PROFILE" != claude || ! -d /Applications/Rex.app ]]; then return 0; fi
 
 EVENTS='tell application "System Events" to'
 if osascript -e "$EVENTS get the name of every login item" 2>/dev/null | grep -q Rex; then
-	warn "Rex ya abre al iniciar sesión"
+	ok "Rex already opens at login"
 elif osascript -e "$EVENTS make login item at end with properties {path:\"/Applications/Rex.app\", hidden:true}" >/dev/null; then
-	bold "Rex abre al iniciar sesión"
+	bold "Rex now opens at login"
 else
-	warn "No pude hacer que Rex abra al iniciar sesión. Agrégalo en System Settings → General → Login Items."
+	warn "I could not make Rex open at login. Add it in System Settings → General → Login Items."
 fi

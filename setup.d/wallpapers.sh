@@ -60,17 +60,17 @@ if [[ -z "$(ls "$WALLPAPERS" 2>/dev/null)" ]]; then return 0; fi
 
 result="$(wallpapers check || true)"
 if [[ "$result" == changed ]]; then
-	if ! wanted "Fondo de pantalla: rotar las fotos de ~/Pictures/Wallpapers"; then return 0; fi
+	if ! wanted "Wallpaper: rotate the photos in ~/Pictures/Wallpapers"; then return 0; fi
 	result="$(wallpapers apply || true)"
 fi
 case "$result" in
 	changed)
 		killall WallpaperAgent 2>/dev/null || true
-		bold "El escritorio ya rota los wallpapers de $WALLPAPERS"
+		bold "The desktop now rotates the photos in ~/Pictures/Wallpapers"
 		;;
-	same) warn "El escritorio ya usa los wallpapers" ;;
+	same) ok "The desktop already uses the wallpapers" ;;
 	# Vacío también es falla: python3 no corre sin la licencia de Xcode
 	*)
-		warn "No pude apuntar el escritorio a $WALLPAPERS. Escoge la carpeta a mano en Ajustes → Fondo de pantalla." >&2
+		warn "I could not set the wallpaper. Choose ~/Pictures/Wallpapers in System Settings → Wallpaper."
 		;;
 esac

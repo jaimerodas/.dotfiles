@@ -2,8 +2,6 @@
 # Todos los symlinks del repo a su lugar. Van archivo por archivo, para que
 # cada máquina pueda tener además archivos propios que no viven aquí.
 
-bold "Enlazando la configuración..."
-
 # fish/functions/x.fish va a ~/.config/fish/functions/x.fish, y así los demás
 link fish/config.fish "$HOME/.config/fish/config.fish"
 for file in "$DOTFILES"/fish/functions/*.fish "$DOTFILES"/fish/conf.d/*.fish; do
@@ -29,3 +27,5 @@ link rex/init.lua "$HOME/.config/rex/init.lua"
 
 link claude/CLAUDE.md "$HOME/.claude/CLAUDE.md"
 link claude/statusline-command.sh "$HOME/.claude/statusline-command.sh"
+
+if [[ $LINKED -eq 0 ]]; then ok "The config is already linked"; else bold "Config files linked: $LINKED"; fi

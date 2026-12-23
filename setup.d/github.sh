@@ -14,13 +14,13 @@ if ! gh auth status &>/dev/null; then
 	if [[ "$PROFILE" == claude ]]; then gh_scopes="--scopes admin:public_key,admin:ssh_signing_key"; fi
 	gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web $gh_scopes
 else
-	warn "gh ya tiene sesión en GitHub"
+	ok "gh is already logged in to GitHub"
 fi
 
 # download clona por HTTPS porque la Mac nueva aún no tiene llave. Para hacer push, SSH.
 if [[ "$(git -C "$DOTFILES" remote get-url origin)" == https://github.com/* ]]; then
 	git -C "$DOTFILES" remote set-url origin git@github.com:jaimerodas/.dotfiles.git
-	bold "El repo de dotfiles ahora hace push por SSH"
+	bold "The dotfiles repo now pushes over SSH"
 fi
 
 if [[ "$PROFILE" != claude ]]; then return 0; fi
@@ -29,24 +29,24 @@ KEY="$HOME/.ssh/id_ed25519"
 KEY_TITLE="claude@$(scutil --get LocalHostName)"
 
 if [[ ! -f "$KEY" ]]; then
-	bold "Creando la llave SSH de esta máquina..."
+	bold "Creating this machine's SSH key..."
 	mkdir -p "$HOME/.ssh"
 	ssh-keygen -q -t ed25519 -N "" -C "$KEY_TITLE" -f "$KEY"
 fi
 
 # La misma llave entra y firma
 if [[ "$(git config --global user.signingkey)" == "$KEY.pub" ]]; then
-	warn "GitHub ya conoce la llave de esta máquina"
+	ok "GitHub already knows this machine's key"
 elif gh ssh-key add "$KEY.pub" --title "$KEY_TITLE" --type authentication \
 	&& gh ssh-key add "$KEY.pub" --title "$KEY_TITLE" --type signing; then
 	git config --file "$HOME/.gitconfig" user.signingkey "$KEY.pub"
 	git config --file "$HOME/.gitconfig" gpg.format ssh
 	git config --file "$HOME/.gitconfig" commit.gpgsign true
-	bold "GitHub ya conoce la llave: entra y firma commits"
-	echo "Para que entre a un droplet, corre esto desde la compu de diario:"
+	bold "GitHub now knows this machine's key, for access and for signing commits"
+	echo "To let it into a droplet, run this from the daily machine:"
 	# Sin <<<: la compu de diario corre fish
 	echo "  echo '$(cat "$KEY.pub")' | ssh HOST 'cat >> ~/.ssh/authorized_keys'"
 else
-	warn "No pude registrar la llave en GitHub. Corre esto y luego setup otra vez:"
+	warn "I could not register the key on GitHub. Run this, then setup again:"
 	warn "  gh auth refresh -s admin:public_key,admin:ssh_signing_key"
 fi

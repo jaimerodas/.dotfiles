@@ -21,11 +21,11 @@ if [[ ! -e "$SETTINGS" ]]; then
 		filter='. + {autoUpdatesChannel: "stable", remoteControlAtStartup: true}'
 	fi
 	jq "$filter" "$DOTFILES/claude/settings.json" > "$SETTINGS"
-	bold "Preferencias de Claude copiadas"
+	bold "Copied the Claude Code settings"
 fi
 
 if [[ ! -x "$CLAUDE" ]]; then
-	bold "Instalando Claude Code..."
+	bold "Installing Claude Code..."
 	curl -fsSL https://claude.ai/install.sh | bash
 fi
 
@@ -46,6 +46,6 @@ if [[ "$PROFILE" == main ]] && ! has_mcp home-assistant; then
 	if ha_url="$(op read "op://Developer/home-assistant-mcp/url")"; then
 		"$CLAUDE" mcp add --scope user --transport http home-assistant "$ha_url"
 	else
-		warn "No pude leer la URL de Home Assistant de 1Password. Cuando op tenga sesión, corre setup otra vez."
+		warn "I could not read the Home Assistant URL from 1Password. When op is signed in, run setup again."
 	fi
 fi

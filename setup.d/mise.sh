@@ -2,11 +2,10 @@
 # Los lenguajes van todos por mise: mise/config.toml dice cuáles.
 
 if [[ -z "$(mise ls --global --missing 2>/dev/null)" ]]; then
-	warn "Los lenguajes de mise ya están instalados"
+	ok "The languages are already installed"
 	return 0
 fi
 
-bold "Instalando los lenguajes con mise..."
+bold "Installing the missing languages with mise..."
 # Desde $HOME, para que solo cuente la configuración global
-(cd "$HOME" && mise install) \
-	|| warn "mise no instaló todo. Revisa arriba y corre setup otra vez."
+(cd "$HOME" && mise install) || failed "mise did not install everything."
